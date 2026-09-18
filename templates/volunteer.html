@@ -1,0 +1,47 @@
+{% extends "public.html" %}
+{% set current = 'volunteer' %}
+{% block title %}Volunteer Opportunities | RESQ{% endblock %}
+{% block content %}
+<div class="page" style="padding-top:32px">
+  <h1 style="font-size:24px;margin:0">Volunteer Opportunities</h1>
+  <p style="color:#64748B">Join missions and make a difference</p>
+  <div class="tabs" style="max-width:360px">
+    <a class="{{ 'on' if tab=='available' }}" href="{{ url_for('volunteer', tab='available') }}">Available Missions</a>
+    <a class="{{ 'on' if tab=='mine' }}" href="{{ url_for('volunteer', tab='mine') }}">My Missions</a>
+  </div>
+  <div class="card" style="overflow:auto">
+    <table class="table">
+      <thead><tr><th>Location</th><th>Task</th><th>Date</th><th>Slots</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for mission in missions %}
+        <tr>
+          <td>{{ mission.location }}</td>
+          <td>{{ mission.task }}</td>
+          <td>{{ mission.date }}</td>
+          <td>{{ mission.filled }} / {{ mission.capacity }}</td>
+          <td>
+            <form method="post">
+              <input type="hidden" name="mission_id" value="{{ mission.id }}" />
+              <input type="hidden" name="tab" value="{{ tab }}" />
+              {% if mission.id in applied %}
+                <button class="btn btn-green" disabled>Applied</button>
+              {% else %}
+                <button class="btn btn-green" type="submit">Apply</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="text-align:center;color:#64748B">No missions in this list yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h2 style="text-align:center;margin:40px 0 20px">How It Works</h2>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);text-align:center">
+    <div><div class="icon-circle" style="margin:0 auto 8px;background:#EFF6FF;color:#1769E8">1</div><strong>Register</strong><p style="color:#64748B">Create your volunteer account</p></div>
+    <div><div class="icon-circle" style="margin:0 auto 8px;background:#EFF6FF;color:#1769E8">2</div><strong>Choose Mission</strong><p style="color:#64748B">Select a mission available</p></div>
+    <div><div class="icon-circle" style="margin:0 auto 8px;background:#EFF6FF;color:#1769E8">3</div><strong>Help & Support</strong><p style="color:#64748B">Make an impact in your community</p></div>
+  </div>
+</div>
+{% endblock %}

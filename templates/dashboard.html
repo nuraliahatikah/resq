@@ -1,0 +1,52 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Dashboard Overview | RESQ{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+  <h1 style="font-size:22px;margin:0">Dashboard Overview</h1>
+  <div class="card" style="padding:6px 12px">{{ profile.organization }}</div>
+</div>
+<section class="stat-row">
+  <div class="card stat"><div><b>{{ reports_count }}</b>Total Reports<br><span>+12 today</span></div></div>
+  <div class="card stat"><div><b>320</b>Active Volunteers<br><span>+30 today</span></div></div>
+  <div class="card stat"><div><b>12</b>High Risk Areas<br><span>+3 new</span></div></div>
+  <div class="card stat"><div><b>{{ request_count }}</b>Resource Requests<br><span>+5 today</span></div></div>
+</section>
+<section class="charts">
+  <div class="card" style="padding:16px">
+    <strong>Flood Prediction Trend</strong>
+    <div style="color:#64748B;font-size:11px">Next 7 Days</div>
+    <canvas id="trend" class="chart-box"></canvas>
+  </div>
+  <div class="card" style="padding:16px">
+    <strong>Reports by State</strong>
+    <canvas id="donut" class="chart-box"></canvas>
+  </div>
+  <div class="card" style="padding:16px">
+    <strong>Resource Distribution</strong>
+    <canvas id="bars" class="chart-box"></canvas>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const trend = {{ trend|tojson }};
+  const byState = {{ by_state|tojson }};
+  const resources = {{ resources|tojson }};
+  new Chart(document.getElementById("trend"), {
+    type: "line",
+    data: { labels: trend.map(i => i.date), datasets: [{ data: trend.map(i => i.risk_index), borderColor: "#1769E8", tension: .35, fill: false }] },
+    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById("donut"), {
+    type: "doughnut",
+    data: { labels: byState.map(i => i.name), datasets: [{ data: byState.map(i => i.value), backgroundColor: byState.map(i => i.color) }] },
+    options: { plugins: { legend: { position: "right" } }, maintainAspectRatio: false, cutout: "62%" }
+  });
+  new Chart(document.getElementById("bars"), {
+    type: "bar",
+    data: { labels: resources.map(i => i.name), datasets: [{ data: resources.map(i => i.value), backgroundColor: resources.map(i => i.color) }] },
+    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+  });
+</script>
+{% endblock %}

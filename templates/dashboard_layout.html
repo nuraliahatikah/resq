@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "macros.html" import sidebar %}
+{% block body %}
+<div class="dash">
+  {{ sidebar(layout|default('ngo'), active|default('')) }}
+  <div class="dash-main">
+    <button class="menu-btn btn" type="button" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+    {% block content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

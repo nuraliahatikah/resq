@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "macros.html" import public_nav %}
+{% block body %}
+{{ public_nav(current|default('')) }}
+{% block content %}{% endblock %}
+{% endblock %}

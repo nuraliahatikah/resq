@@ -1,0 +1,71 @@
+{% extends "public.html" %}
+{% set current = 'map' %}
+{% block title %}Disaster Prediction Map | RESQ{% endblock %}
+{% block content %}
+<div class="full-map">
+  <div id="pred-map" style="height:100%"></div>
+  <aside class="float-card" style="top:16px;left:16px;width:220px">
+    <strong>Risk Level</strong>
+    <p><i class="dot" style="background:#16A34A"></i> Low Risk</p>
+    <p><i class="dot" style="background:#FACC15"></i> Medium Risk</p>
+    <p><i class="dot" style="background:#EF4444"></i> High Risk</p>
+    <strong>Map Layers</strong>
+    <p><label><input id="layer-heat" type="checkbox" checked /> Heatmap</label></p>
+    <p><label><input id="layer-ngo" type="checkbox" checked /> NGO Locations</label></p>
+    <p><label><input id="layer-shelter" type="checkbox" /> Shelters</label></p>
+  </aside>
+  <aside class="float-card" id="detail" style="top:16px;right:16px;width:250px">
+    <div style="color:#64748B;font-size:11px">Location:</div>
+    <strong id="d-location">{{ selected.location }}</strong>
+    <div style="color:#64748B;font-size:11px;margin-top:10px">Prediction:</div>
+    <div id="d-risk" style="color:#DC2626;font-weight:600">{{ selected.risk_level }} Flood Risk</div>
+    <div style="color:#64748B;font-size:11px;margin-top:10px">Probability:</div>
+    <div id="d-prob">{{ (selected.probability * 100)|int }}%</div>
+    <div style="color:#64748B;font-size:11px;margin-top:10px">Expected Date:</div>
+    <div id="d-date">{{ selected.expected_date }}</div>
+    <div style="color:#64748B;font-size:11px;margin-top:10px">Recommended Resources:</div>
+    <ul id="d-res" style="padding-left:16px;margin:6px 0 0">
+      <li>{{ selected.recommended_resources.boats }} Boats</li>
+      <li>{{ selected.recommended_resources.food_packs }} Food Packs</li>
+      <li>{{ selected.recommended_resources.volunteers }} Volunteers</li>
+    </ul>
+  </aside>
+  <div class="legend-bar card">
+    <span><i class="dot" style="background:#EF4444"></i> High Risk</span>
+    <span><i class="dot" style="background:#F59E0B"></i> Medium Risk</span>
+    <span><i class="dot" style="background:#16A34A"></i> Low Risk</span>
+    <span><i class="dot" style="background:#2563EB"></i> Shelter</span>
+    <span><i class="dot" style="background:#7C3AED"></i> NGO</span>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const mapApi = createResqMap("pred-map", {
+    center: {{ center|tojson }},
+    zoom: 6.6,
+    predictions: {{ predictions|tojson }},
+    places: {{ places|tojson }},
+    showShelters: false,
+    onSelect(item) {
+      document.getElementById("d-location").textContent = item.location;
+      document.getElementById("d-risk").textContent = item.risk_level + " Flood Risk";
+      document.getElementById("d-prob").textContent = Math.round(item.probability * 100) + "%";
+      document.getElementById("d-date").textContent = item.expected_date;
+      document.getElementById("d-res").innerHTML =
+        `<li>${item.recommended_resources.boats} Boats</li>
+         <li>${item.recommended_resources.food_packs} Food Packs</li>
+         <li>${item.recommended_resources.volunteers} Volunteers</li>`;
+    }
+  });
+  function bindLayer(id, layer) {
+    document.getElementById(id).addEventListener("change", (event) => {
+      if (event.target.checked) mapApi.layers[layer].addTo(mapApi.map);
+      else mapApi.map.removeLayer(mapApi.layers[layer]);
+    });
+  }
+  bindLayer("layer-heat", "heatmap");
+  bindLayer("layer-ngo", "ngos");
+  bindLayer("layer-shelter", "shelters");
+</script>
+{% endblock %}

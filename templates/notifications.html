@@ -1,0 +1,30 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Notifications | RESQ{% endblock %}
+{% block content %}
+<h1 style="font-size:22px;margin:0">Notifications</h1>
+<p style="color:#64748B;margin:6px 0 20px">Stay updated with the latest alerts and messages</p>
+<div class="notify-grid">
+  <div>
+    {% for item in notifications %}
+      <a class="card" href="{{ url_for('notifications', id=item.id) }}" style="display:block;padding:14px;margin-bottom:12px;{% if selected and selected.id==item.id %}border-color:#1769E8{% endif %}">
+        <strong>{{ item.title }}</strong>
+        <div style="color:#64748B">{{ item.meta or item.location }}</div>
+        <small style="color:#94A3B8">{{ item.datetime_label }}</small>
+      </a>
+    {% endfor %}
+  </div>
+  {% if selected %}
+  <aside class="card" style="padding:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0;font-size:18px">{{ selected.title }}</h2>
+      {% if selected.kind == 'alert' %}<span class="btn" style="background:#FEE2E2;color:#DC2626">High Risk</span>{% endif %}
+    </div>
+    <p>Location: <b>{{ selected.location }}</b></p>
+    <p>Date: <b>{{ selected.date }}</b></p>
+    <p>Time: <b>{{ selected.time }}</b></p>
+    <p>{{ selected.description }}</p>
+    <a class="btn" href="{{ url_for('disaster_map') }}">View on Map</a>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

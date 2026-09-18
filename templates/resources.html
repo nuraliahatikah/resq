@@ -1,0 +1,55 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Resource Inventory | RESQ{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+  <h1 style="font-size:22px;margin:0">Resource Inventory</h1>
+  <button class="btn" type="button" onclick="document.getElementById('request-modal').classList.add('open')">Request More Resources</button>
+</div>
+<div class="card" style="overflow:auto">
+  <table class="table">
+    <thead><tr><th>Item</th><th>Available</th><th>In Use</th><th>Reserved</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for row in inventory %}
+      <tr>
+        <td>{{ row.item }}</td>
+        <td>{{ row.available }}</td>
+        <td>{{ row.in_use }}</td>
+        <td>{{ row.reserved }}</td>
+        <td>{{ row.total }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if requests %}
+  <h2 style="font-size:16px;margin:24px 0 12px">Recent Requests</h2>
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>Item</th><th>Quantity</th><th>Notes</th><th>Submitted</th></tr></thead>
+      <tbody>
+        {% for item in requests %}
+        <tr><td>{{ item.item }}</td><td>{{ item.quantity }}</td><td>{{ item.notes }}</td><td>{{ item.created_at }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+<div id="request-modal" class="modal">
+  <form class="modal-card" method="post">
+    <h2 style="margin-top:0">Request More Resources</h2>
+    <label class="field">Item
+      <select name="item">
+        {% for row in inventory %}<option>{{ row.item }}</option>{% endfor %}
+      </select>
+    </label>
+    <div style="height:12px"></div>
+    <label class="field">Quantity<input type="number" name="quantity" min="1" value="10" required /></label>
+    <div style="height:12px"></div>
+    <label class="field">Notes<textarea name="notes" rows="3" placeholder="Why are these resources needed?"></textarea></label>
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+      <button class="btn-outline btn" type="button" onclick="document.getElementById('request-modal').classList.remove('open')">Cancel</button>
+      <button class="btn" type="submit">Submit Request</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

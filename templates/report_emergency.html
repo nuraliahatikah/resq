@@ -1,0 +1,63 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Report Emergency | RESQ{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+  <div class="card" style="padding:6px 12px">NGO Malaysia</div>
+</div>
+<h1 style="font-size:22px;margin:0">Report Emergency</h1>
+<p style="color:#64748B;margin:6px 0 20px">Please provide accurate information</p>
+<div class="two-col">
+  <form class="card" style="padding:20px" method="post">
+    <div class="two-col">
+      <label class="field">Full Name<input name="full_name" placeholder="Enter your name" value="{{ form.full_name }}" /></label>
+      <label class="field">Phone Number<input name="phone" placeholder="Enter your phone number" value="{{ form.phone }}" /></label>
+      <label class="field">Location<input name="location" placeholder="Enter location" value="{{ form.location }}" /></label>
+      <label class="field">Disaster Type
+        <select name="disaster_type">
+          {% for type in ['Flood','Flash Flood','Landslide','Storm','Other'] %}
+            <option {% if form.disaster_type==type %}selected{% endif %}>{{ type }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div style="height:14px"></div>
+    <label class="field">Description
+      <textarea name="description" rows="4" placeholder="Describe the incident">{{ form.description }}</textarea>
+    </label>
+    <div style="height:14px"></div>
+    <label class="field">Upload Photo / Video
+      <input type="file" name="media" accept="image/*,video/*" />
+    </label>
+    <input type="hidden" id="latitude" name="latitude" value="{{ form.latitude }}" />
+    <input type="hidden" id="longitude" name="longitude" value="{{ form.longitude }}" />
+    {% if error %}<p style="color:#DC2626">{{ error }}</p>{% endif %}
+    <button class="btn" style="margin-top:16px" type="submit">Submit Report</button>
+  </form>
+  <div class="card" style="padding:12px">
+    <div id="report-map" style="height:340px;border-radius:12px;overflow:hidden"></div>
+    <p style="display:flex;gap:24px;padding:8px">
+      <span>Latitude: <b id="lat-label">{{ '%.4f'|format(form.latitude) }}° N</b></span>
+      <span>Longitude: <b id="lng-label">{{ '%.4f'|format(form.longitude) }}° E</b></span>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  createResqMap("report-map", {
+    center: {{ center|tojson }},
+    zoom: 7,
+    predictions: {{ predictions|tojson }},
+    places: {{ places|tojson }},
+    showNgos: false,
+    showShelters: false,
+    marker: [{{ form.latitude }}, {{ form.longitude }}],
+    onClick(lat, lng) {
+      document.getElementById("latitude").value = lat.toFixed(4);
+      document.getElementById("longitude").value = lng.toFixed(4);
+      document.getElementById("lat-label").textContent = lat.toFixed(4) + "° N";
+      document.getElementById("lng-label").textContent = lng.toFixed(4) + "° E";
+    }
+  });
+</script>
+{% endblock %}

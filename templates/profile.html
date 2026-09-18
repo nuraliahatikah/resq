@@ -1,0 +1,35 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}My Profile | RESQ{% endblock %}
+{% block content %}
+<h1 style="font-size:22px;margin:0">My Profile</h1>
+<p style="color:#64748B;margin:6px 0 20px">Manage your account information</p>
+<div class="profile-grid">
+  <section class="card" style="padding:24px">
+    <div class="avatar">AR</div>
+    <form method="post">
+      <input type="hidden" name="action" value="profile" />
+      <div class="two-col">
+        <label class="field">Full Name<input name="full_name" value="{{ profile.full_name }}" /></label>
+        <label class="field">Email<input name="email" value="{{ profile.email }}" /></label>
+        <label class="field">Organization<input name="organization" value="{{ profile.organization }}" /></label>
+        <label class="field">Phone Number<input name="phone" value="{{ profile.phone }}" /></label>
+        <label class="field">Role<input name="role_label" value="{{ profile.role_label }}" /></label>
+      </div>
+      <button class="btn" style="margin-top:16px" type="submit">Edit Profile</button>
+    </form>
+  </section>
+  <section class="card" style="padding:24px">
+    <h2 style="margin-top:0;font-size:16px">Change Password</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="password" />
+      <label class="field">Current Password<input type="password" name="current_password" /></label>
+      <div style="height:12px"></div>
+      <label class="field">New Password<input type="password" name="new_password" /></label>
+      <div style="height:12px"></div>
+      <label class="field">Confirm New Password<input type="password" name="confirm_password" /></label>
+      {% if error %}<p style="color:#DC2626">{{ error }}</p>{% endif %}
+      <button class="btn" style="margin-top:16px;width:100%" type="submit">Update Password</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
