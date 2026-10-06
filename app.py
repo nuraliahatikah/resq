@@ -40,23 +40,55 @@ def home():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    role = request.form.get("role", request.args.get("role", "volunteer"))
+    role = request.form.get(
+        "role",
+        request.args.get("role", "volunteer")
+    )
+
     error = None
+
     if request.method == "POST":
         email = (request.form.get("email") or "").strip()
         password = request.form.get("password") or ""
         role = request.form.get("role") or "volunteer"
+
         if not email or not password:
             error = "Email and password are required."
+
         elif "@" not in email:
             error = "Please enter a valid email address."
+
         elif len(password) < 6:
             error = "Password must be at least 6 characters."
+
         else:
-            store.login(email, role)
-            flash("Welcome back to RESQ")
-            return redirect(url_for("dashboard" if role == "ngo" else "volunteer"))
-    return render_template("login.html", role=role, error=error)
+            user = store.login(
+                email,
+                password,
+                role
+            )
+
+            if user is None:
+                error = "Invalid email or password."
+            else:
+                session["user_email"] = user["email"]
+                session["role"] = user["role"]
+
+                flash("Welcome back to RESQ")
+
+                return redirect(
+                    url_for(
+                        "dashboard"
+                        if role == "ngo"
+                        else "volunteer"
+                    )
+                )
+
+    return render_template(
+        "login.html",
+        role=role,
+        error=error
+    )
 
 
 @app.route("/logout")
