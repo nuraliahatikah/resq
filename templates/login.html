@@ -35,6 +35,17 @@
       </p>
       {% if error %}<p style="color:#DC2626">{{ error }}</p>{% endif %}
       <button class="btn" style="width:100%" type="submit" id="login-btn">Login</button>
+      <div style="
+    text-align:center;
+    margin-top:18px;
+    color:#64748B;
+    font-size:14px;
+">
+    Don't have an account?
+    <a href="{{ url_for('register') }}">
+        Create an account
+    </a>
+</div>
     </form>
     <p style="text-align:center;margin-top:18px;color:#64748B">Don't have an account? <a href="{{ url_for('about') }}" style="color:#1769E8;font-weight:500">Register here</a></p>
   </div>

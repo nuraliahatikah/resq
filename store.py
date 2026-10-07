@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime
-
+from uuid import uuid4
 from sqlalchemy import select
 from werkzeug.security import check_password_hash, generate_password_hash
+from database import SessionLocal
+from models import ReportEmergency
 
 from data.mock_data import (
     DEFAULT_PROFILE,
@@ -14,7 +16,7 @@ from data.mock_data import (
     SEED_REPORTS,
 )
 
-from database import SessionLocal
+
 from models import (
     Notification,
     ReportEmergency,
@@ -245,57 +247,165 @@ class AppStore:
                 for row in rows
             ]
 
-    def add_report(
-        self,
-        payload: dict,
-    ) -> dict:
+    def add_report(self, payload: dict) -> dict:
+        db = SessionLocal()
 
-        with SessionLocal() as db:
-
-            report = ReportEmergency(
+        try:
+            report_db = ReportEmergency(
                 full_name=payload["full_name"],
                 phone=payload["phone"],
                 location=payload["location"],
-                disaster_type=payload.get(
-                    "disaster_type",
-                    "Flood",
-                ),
+                disaster_type=payload.get("disaster_type", "Flood"),
                 description=payload["description"],
-                latitude=float(
-                    payload["latitude"]
-                ),
-                longitude=float(
-                    payload["longitude"]
-                ),
+                photo_path=payload.get("photo_path"),
+                video_path=payload.get("video_path"),
+                latitude=float(payload["latitude"]),
+                longitude=float(payload["longitude"]),
                 status="New",
             )
 
-            db.add(report)
-            db.flush()
+            db.add(report_db)
+            db.commit()
+            db.refresh(report_db)
 
-            notification = Notification(
-                kind="report",
-                title="New Emergency Report",
-                location=payload["location"],
-                description=payload["description"],
-                unread=True,
+            report = {
+                "id": report_db.id,
+                "full_name": report_db.full_name,
+                "phone": report_db.phone,
+                "location": report_db.location,
+                "disaster_type": report_db.disaster_type,
+                "description": report_db.description,
+                "photo_path": report_db.photo_path,
+                "video_path": report_db.video_path,
+                "latitude": report_db.latitude,
+                "longitude": report_db.longitude,
+                "status": report_db.status,
+                "created_at": report_db.created_at,
+            }
+
+            self.reports.insert(0, report)
+
+            self.notifications.insert(
+                0,
+                {
+                    "id": str(uuid4()),
+                    "kind": "report",
+                    "title": "New Emergency Report",
+                    "location": payload["location"],
+                    "description": payload["description"],
+                    "unread": True,
+                    "meta": f"From: {payload['location']}",
+                },
             )
 
-            db.add(notification)
+            return report
 
-            db.commit()
-            db.refresh(report)
+        except Exception:
+            db.rollback()
+            raise
 
-            return {
-                "id": str(report.id),
-                "status": report.status,
-                "created_at": (
-                    report.created_at.strftime(
-                        "%d %B %Y, %I:%M %p"
-                    )
-                ),
-                **payload,
-            }
+        finally:
+            db.close()
+
+
+    def get_database_reports(self) -> list[dict]:
+        db = SessionLocal()
+
+        try:
+            reports = (
+                db.query(ReportEmergency)
+                .order_by(ReportEmergency.created_at.desc())
+                .all()
+            )
+
+            return [
+                {
+                    "id": report.id,
+                    "full_name": report.full_name,
+                    "phone": report.phone,
+                    "location": report.location,
+                    "disaster_type": report.disaster_type,
+                    "description": report.description,
+                    "photo_path": report.photo_path,
+                    "video_path": report.video_path,
+                    "latitude": report.latitude,
+                    "longitude": report.longitude,
+                    "status": report.status,
+                    "created_at": report.created_at,
+                }
+                for report in reports
+            ]
+
+
+
+        finally:
+            db.close()
+
+    def get_reports_by_state(self) -> list[dict]:
+        reports = self.get_database_reports()
+
+        state_counts = {}
+
+        states = [
+            "Johor",
+            "Kedah",
+            "Kelantan",
+            "Melaka",
+            "Negeri Sembilan",
+            "Pahang",
+            "Perak",
+            "Perlis",
+            "Penang",
+            "Pulau Pinang",
+            "Sabah",
+            "Sarawak",
+            "Selangor",
+            "Terengganu",
+            "Kuala Lumpur",
+            "Putrajaya",
+        ]
+
+        for report in reports:
+            location = report.get("location", "").strip()
+
+            matched_state = "Other"
+
+            for state in states:
+                if state.lower() in location.lower():
+                    matched_state = state
+                    break
+
+            state_counts[matched_state] = (
+                state_counts.get(matched_state, 0) + 1
+            )
+
+        colors = [
+            "#1769E8",
+            "#22C55E",
+            "#F59E0B",
+            "#EF4444",
+            "#8B5CF6",
+            "#06B6D4",
+        ]
+
+        result = []
+
+        for index, (state, count) in enumerate(
+            sorted(
+                state_counts.items(),
+                key=lambda x: x[1],
+                reverse=True,
+            )
+        ):
+            result.append(
+                {
+                    "name": state,
+                    "value": count,
+                    "color": colors[index % len(colors)],
+                }
+            )
+
+        return result
 
     # =========================================================
     # NOTIFICATIONS

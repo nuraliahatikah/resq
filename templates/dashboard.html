@@ -6,11 +6,18 @@
   <div class="card" style="padding:6px 12px">{{ profile.organization }}</div>
 </div>
 <section class="stat-row">
-  <div class="card stat"><div><b>{{ reports_count }}</b>Total Reports<br><span>+12 today</span></div></div>
-  <div class="card stat"><div><b>320</b>Active Volunteers<br><span>+30 today</span></div></div>
+<div class="card stat">
+    <div>
+        <b>{{ reports_count }}</b>
+        Total Reports
+        <br>
+        <span>Live from PostgreSQL</span>
+    </div>
+</div>  <div class="card stat"><div><b>320</b>Active Volunteers<br><span>+30 today</span></div></div>
   <div class="card stat"><div><b>12</b>High Risk Areas<br><span>+3 new</span></div></div>
   <div class="card stat"><div><b>{{ request_count }}</b>Resource Requests<br><span>+5 today</span></div></div>
 </section>
+
 <section class="charts">
   <div class="card" style="padding:16px">
     <strong>Flood Prediction Trend</strong>
@@ -24,6 +31,145 @@
   <div class="card" style="padding:16px">
     <strong>Resource Distribution</strong>
     <canvas id="bars" class="chart-box"></canvas>
+  </div>
+</section>
+<section style="margin-top:20px">
+  <div class="card" style="padding:20px">
+
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:16px;
+    ">
+      <div>
+        <strong style="font-size:18px">
+          Emergency Reports
+        </strong>
+
+        <div style="color:#64748B;font-size:12px;margin-top:4px">
+          Reports submitted by the public
+        </div>
+      </div>
+
+      <div style="
+        background:#EFF6FF;
+        padding:6px 12px;
+        border-radius:8px;
+        font-size:13px;
+      ">
+        {{ reports|length }} reports
+      </div>
+    </div>
+
+    {% if reports %}
+
+    <div style="overflow-x:auto">
+
+      <table style="
+        width:100%;
+        border-collapse:collapse;
+        font-size:13px;
+      ">
+
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid #E2E8F0">
+
+            <th style="padding:10px">ID</th>
+            <th style="padding:10px">Location</th>
+            <th style="padding:10px">Disaster Type</th>
+            <th style="padding:10px">Reporter</th>
+            <th style="padding:10px">Status</th>
+            <th style="padding:10px">Date</th>
+            <th style="padding:10px">Media</th>
+
+          </tr>
+        </thead>
+
+        <tbody>
+
+          {% for report in reports %}
+
+          <tr style="border-bottom:1px solid #F1F5F9">
+
+            <td style="padding:10px">
+              #{{ report.id }}
+            </td>
+
+            <td style="padding:10px">
+              <strong>{{ report.location }}</strong>
+            </td>
+
+            <td style="padding:10px">
+              {{ report.disaster_type }}
+            </td>
+
+            <td style="padding:10px">
+              {{ report.full_name }}
+            </td>
+
+            <td style="padding:10px">
+
+              <span style="
+                background:#FEF3C7;
+                color:#92400E;
+                padding:4px 8px;
+                border-radius:6px;
+                font-size:11px;
+              ">
+                {{ report.status }}
+              </span>
+
+            </td>
+
+            <td style="padding:10px">
+              {{ report.created_at.strftime("%d %b %Y %I:%M %p") }}
+            </td>
+
+            <td style="padding:10px">
+
+              {% if report.photo_path %}
+                <span style="margin-right:6px">
+                  📷 Photo
+                </span>
+              {% endif %}
+
+              {% if report.video_path %}
+                <span>
+                  🎥 Video
+                </span>
+              {% endif %}
+
+              {% if not report.photo_path and not report.video_path %}
+                <span style="color:#94A3B8">
+                  None
+                </span>
+              {% endif %}
+
+            </td>
+
+          </tr>
+
+          {% endfor %}
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    {% else %}
+
+    <div style="
+      text-align:center;
+      padding:40px;
+      color:#64748B;
+    ">
+      No emergency reports have been submitted yet.
+    </div>
+
+    {% endif %}
+
   </div>
 </section>
 {% endblock %}
