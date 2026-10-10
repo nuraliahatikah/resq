@@ -136,7 +136,26 @@ def get_predictions() -> list[dict]:
     "source": "Random Forest",
 
     # The CSV does not contain resource recommendations.
-    "recommended_resources": {},
+    # Resource recommendations based on predicted flood risk.
+"recommended_resources": (
+    {
+        "boats": 3,
+        "food_packs": 50,
+        "volunteers": 15,
+    }
+    if risk == "High"
+    else {
+        "boats": 2,
+        "food_packs": 30,
+        "volunteers": 10,
+    }
+    if risk == "Medium"
+    else {
+        "boats": 0,
+        "food_packs": 10,
+        "volunteers": 4,
+    }
+),
 })
 
     return sorted(predictions, key=lambda item: item["name"])

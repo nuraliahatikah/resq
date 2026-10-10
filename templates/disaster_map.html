@@ -104,23 +104,10 @@
     </div>
 
     <ul id="d-res" style="padding-left:16px;margin:6px 0 0">
-
-      <li>
-        {{ selected.recommended_resources.boats }}
-        Boats
-      </li>
-
-      <li>
-        {{ selected.recommended_resources.food_packs }}
-        Food Packs
-      </li>
-
-      <li>
-        {{ selected.recommended_resources.volunteers }}
-        Volunteers
-      </li>
-
-    </ul>
+  <li>{{ selected.recommended_resources.get('boats', 0) }} Boats</li>
+  <li>{{ selected.recommended_resources.get('food_packs', 0) }} Food Packs</li>
+  <li>{{ selected.recommended_resources.get('volunteers', 0) }} Volunteers</li>
+</ul>
 
   </aside>
 
@@ -199,12 +186,14 @@
       document.getElementById("d-date").textContent =
         item.expected_date;
 
-      document.getElementById("d-res").innerHTML =
-        `<li>${item.recommended_resources.boats} Boats</li>
-         <li>${item.recommended_resources.food_packs} Food Packs</li>
-         <li>${item.recommended_resources.volunteers} Volunteers</li>`;
-    }
+      const resources = item.recommended_resources || {};
 
+      document.getElementById("d-res").innerHTML = `
+        <li>${resources.boats ?? 0} Boats</li>
+        <li>${resources.food_packs ?? 0} Food Packs</li>
+        <li>${resources.volunteers ?? 0} Volunteers</li>
+      `;
+    }
   });
 
 

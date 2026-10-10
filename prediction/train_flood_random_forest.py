@@ -48,7 +48,7 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
 RISK_ORDER = ["Low", "Medium", "High"]
-DEFAULT_INPUTS = ["flood_in_malaysia_v2.csv", "flood_in_malaysia_v1.csv"]
+DEFAULT_INPUTS = ["prediction/flood_in_malaysia_v2.csv", "prediction/flood_in_malaysia_v1.csv"]
 
 # Approximate coordinates for common locations in the uploaded builder script.
 # These are city/town reference points, not official district centroids.
