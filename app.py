@@ -253,7 +253,7 @@ def logout():
 
 @app.route("/disaster-map")
 def disaster_map():
-    selected_id = request.args.get("id", "kuala-krai")
+    selected_id = request.args.get("id", "kuala-lumpur")
     selected = get_prediction_by_id(selected_id) or get_predictions()[0]
 
     # Get real emergency reports from PostgreSQL
