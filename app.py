@@ -1,4 +1,22 @@
 from __future__ import annotations
+
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+from flask import abort, send_file
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
 from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
@@ -16,6 +34,13 @@ from flask import (
 )
 
 from werkzeug.utils import secure_filename
+
+from models import (
+    User,
+    ReportEmergency,
+    Mission,
+    MissionApplication,
+)
 
 from data.mock_data import (
     FLOOD_TREND,
@@ -484,25 +509,491 @@ def geocode_location(location):
         app.logger.exception("Invalid geocoding response")
         return None, None
 
+
+
 @app.route("/volunteer", methods=["GET", "POST"])
 def volunteer():
+    if "user_id" not in session:
+        flash("Please log in to continue.")
+        return redirect(url_for("login"))
+
+    role = session.get("role")
+    user_id = int(session["user_id"])
+
+    if role not in {"ngo", "volunteer"}:
+        flash("You are not authorized to access this page.")
+        return redirect(url_for("login"))
+
     if request.method == "POST":
-        mission_id = request.form.get("mission_id")
-        if mission_id and store.apply_mission(mission_id):
-            flash("You have applied for this mission")
-        else:
-            flash("You have already applied for this mission")
-        return redirect(url_for("volunteer", tab=request.form.get("tab", "available")))
+        with SessionLocal() as db:
+            if role == "ngo":
+                action = request.form.get("action")
+
+                if action == "create":
+                    organization = (
+                        request.form.get("organization") or ""
+                    ).strip()
+                    title = (request.form.get("title") or "").strip()
+                    location = (request.form.get("location") or "").strip()
+                    task = (request.form.get("task") or "").strip()
+                    mission_date = (request.form.get("mission_date") or "").strip()
+
+                    try:
+                        capacity = int(request.form.get("capacity") or 0)
+                    except ValueError:
+                        capacity = 0
+
+                    if not all([title, location, task, mission_date, organization]):
+                        flash("Please complete all mission fields, including Organized by.")
+                    elif capacity < 1:
+                        flash("Volunteer capacity must be at least 1.")
+                    else:
+                        user = db.get(User, user_id)
+                        mission = Mission(
+                            title=title,
+                            location=location,
+                            task=task,
+                            mission_date=mission_date,
+                            capacity=capacity,
+                            organization=organization,
+                        )
+                        db.add(mission)
+                        db.commit()
+                        flash("Mission created successfully!")
+
+                elif action == "edit":
+                    try:
+                        mission_id = int(request.form.get("mission_id") or 0)
+                        capacity = int(request.form.get("capacity") or 0)
+                    except ValueError:
+                        mission_id = 0
+                        capacity = 0
+
+                    mission = db.get(Mission, mission_id)
+
+                    if not mission or mission.created_by != user_id:
+                        flash("You cannot edit this mission.")
+                    else:
+                        title = (request.form.get("title") or "").strip()
+                        location = (request.form.get("location") or "").strip()
+                        task = (request.form.get("task") or "").strip()
+                        mission_date = (request.form.get("mission_date") or "").strip()
+                        organization = (request.form.get("organization") or "").strip()
+
+                        if not all([title, location, task, mission_date, organization]):
+                            flash("Please complete all mission fields, including Organized by.")
+                        elif capacity < 1:
+                            flash("Volunteer capacity must be at least 1.")
+                        else:
+                            current_app.logger.info(
+                                "Editing mission %s by NGO user %s",
+                                mission_id, user_id
+                            )
+                            mission.title = title
+                            mission.location = location
+                            mission.task = task
+                            mission.mission_date = mission_date
+                            mission.organization = organization
+                            mission.capacity = capacity
+                            db.commit()
+                            flash("Mission updated successfully!")
+
+                elif action == "edit":
+                    try:
+                        mission_id = int(request.form.get("mission_id") or 0)
+                        capacity = int(request.form.get("capacity") or 0)
+                    except ValueError:
+                        mission_id = 0
+                        capacity = 0
+
+                    mission = db.get(Mission, mission_id)
+
+                    if not mission or mission.created_by != user_id:
+                        flash("You cannot edit this mission.")
+                    else:
+                        title = (request.form.get("title") or "").strip()
+                        location = (request.form.get("location") or "").strip()
+                        task = (request.form.get("task") or "").strip()
+                        mission_date = (request.form.get("mission_date") or "").strip()
+
+                        if not all([title, location, task, mission_date]):
+                            flash("Please complete all mission fields.")
+                        elif capacity < 1:
+                            flash("Volunteer capacity must be at least 1.")
+                        else:
+                            current_app.logger.info(
+                                "Editing mission %s by NGO user %s",
+                                mission_id, user_id
+                            )
+                            mission.title = title
+                            mission.location = location
+                            mission.task = task
+                            mission.mission_date = mission_date
+                            mission.capacity = capacity
+                            db.commit()
+                            flash("Mission updated successfully!")
+
+                elif action == "delete":
+                    try:
+                        mission_id = int(request.form.get("mission_id") or 0)
+                    except ValueError:
+                        mission_id = 0
+
+                    mission = db.get(Mission, mission_id)
+
+                    if not mission or mission.created_by != user_id:
+                        flash("You cannot delete this mission.")
+                    else:
+                        db.query(MissionApplication).filter_by(
+                            mission_id=mission_id
+                        ).delete(synchronize_session=False)
+
+                        db.delete(mission)
+                        db.commit()
+                        flash("Mission deleted successfully!")
+
+                return redirect(url_for("volunteer"))
+
+            if role == "volunteer":
+                if request.form.get("action") == "apply":
+                    try:
+                        mission_id = int(
+                            request.form.get("mission_id") or 0
+                        )
+                    except ValueError:
+                        mission_id = 0
+
+                    mission = db.get(Mission, mission_id)
+
+                    if not mission or mission.status != "Available":
+                        flash("This mission is no longer available.")
+                    else:
+                        existing = db.query(MissionApplication).filter_by(
+                            mission_id=mission_id,
+                            volunteer_id=user_id,
+                        ).first()
+
+                        applicant_count = db.query(
+                            MissionApplication
+                        ).filter_by(
+                            mission_id=mission_id,
+                            status="Applied",
+                        ).count()
+
+                        if existing:
+                            flash("You have already applied for this mission.")
+                        elif applicant_count >= mission.capacity:
+                            flash("This mission has reached its volunteer capacity.")
+                        else:
+                            db.add(
+                                MissionApplication(
+                                    mission_id=mission_id,
+                                    volunteer_id=user_id,
+                                    status="Applied",
+                                )
+                            )
+                            db.commit()
+                            flash("You have applied for this mission!")
+
+                return redirect(
+                    url_for(
+                        "volunteer",
+                        tab=request.form.get("tab", "available"),
+                    )
+                )
+
     tab = request.args.get("tab", "available")
-    missions = store.missions
-    if tab == "mine":
-        missions = [item for item in missions if item["id"] in store.applied_mission_ids]
+
+    with SessionLocal() as db:
+        if role == "ngo":
+            db_missions = (
+                db.query(Mission)
+                .filter_by(created_by=user_id)
+                .order_by(Mission.created_at.desc())
+                .all()
+            )
+        else:
+            db_missions = (
+                db.query(Mission)
+                .filter_by(status="Available")
+                .order_by(Mission.created_at.desc())
+                .all()
+            )
+
+        applications = (
+            db.query(MissionApplication, User)
+            .join(User, User.id == MissionApplication.volunteer_id)
+            .all()
+        )
+
+        applicants_by_mission = {}
+        for application, user in applications:
+            applicants_by_mission.setdefault(
+                application.mission_id, []
+            ).append({
+                "name": user.full_name,
+                "email": user.email,
+                "phone": user.phone,
+                "organization": user.organization,
+                "status": application.status,
+                "applied_at": application.applied_at,
+            })
+
+        applied_ids = {
+            application.mission_id
+            for application, user in applications
+            if user.id == user_id
+        }
+
+        missions = []
+        for mission in db_missions:
+            applicant_list = applicants_by_mission.get(mission.id, [])
+            filled = sum(
+                1 for applicant in applicant_list
+                if applicant["status"] == "Applied"
+            )
+
+            if role == "volunteer" and tab == "mine":
+                if mission.id not in applied_ids:
+                    continue
+
+            missions.append({
+                "id": mission.id,
+                "title": mission.title,
+                "location": mission.location,
+                "task": mission.task,
+                "date": mission.mission_date,
+                "capacity": mission.capacity,
+                "organization": mission.organization,
+                "status": mission.status,
+                "filled": filled,
+                "applicants": applicant_list,
+            })
+
     return render_template(
         "volunteer.html",
         missions=missions,
-        applied=store.applied_mission_ids,
+        applied=applied_ids,
+        applicants_by_mission=applicants_by_mission,
         tab=tab,
+        role=role,
         current="volunteer",
+    )
+
+
+@app.route("/volunteer/mission/<int:mission_id>/pdf")
+def mission_pdf(mission_id):
+    if "user_id" not in session:
+        flash("Please log in to continue.")
+        return redirect(url_for("login"))
+
+    role = session.get("role")
+    user_id = int(session["user_id"])
+
+    if role not in {"ngo", "volunteer"}:
+        abort(403)
+
+    with SessionLocal() as db:
+        mission = db.get(Mission, mission_id)
+
+        if not mission:
+            abort(404)
+
+        # NGO coordinators may only export their own missions.
+        if role == "ngo" and mission.created_by != user_id:
+            abort(403)
+
+        # Volunteers may export only missions they applied for.
+        if role == "volunteer":
+            application = db.query(MissionApplication).filter_by(
+                mission_id=mission_id,
+                volunteer_id=user_id,
+            ).first()
+
+            if not application:
+                abort(403)
+
+        applicants = (
+            db.query(MissionApplication, User)
+            .join(User, User.id == MissionApplication.volunteer_id)
+            .filter(MissionApplication.mission_id == mission_id)
+            .order_by(MissionApplication.applied_at.asc())
+            .all()
+        )
+
+        # The NGO PDF contains every applicant.
+        # A volunteer PDF contains only that volunteer's application.
+        if role == "volunteer":
+            applicants = [
+                (application, user)
+                for application, user in applicants
+                if user.id == user_id
+            ]
+
+        mission_data = {
+            "title": mission.title,
+            "location": mission.location,
+            "task": mission.task,
+            "date": mission.mission_date,
+            "capacity": mission.capacity,
+            "organization": mission.organization or "NGO Malaysia",
+            "status": mission.status,
+        }
+
+        applicant_data = [
+            {
+                "name": user.full_name or "Not provided",
+                "email": user.email or "Not provided",
+                "phone": user.phone or "Not provided",
+                "organization": user.organization or "Not provided",
+                "status": application.status,
+                "applied_at": (
+                    application.applied_at.strftime(
+                        "%d %B %Y, %I:%M %p"
+                    )
+                    if application.applied_at else "Not available"
+                ),
+            }
+            for application, user in applicants
+        ]
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=16 * mm,
+        leftMargin=16 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title=f"RESQ Mission - {mission_data['title']}",
+    )
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="ResqTitle",
+        parent=styles["Title"],
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#1769E8"),
+        spaceAfter=12,
+    ))
+
+    story = [
+        Paragraph("RESQ", styles["ResqTitle"]),
+        Paragraph("Mission Details & Applications", styles["Heading2"]),
+        Spacer(1, 6 * mm),
+    ]
+
+    def safe_text(value):
+        return escape(str(value or "Not provided"))
+
+    details = [
+        ["Mission", mission_data["title"]],
+        ["Organized by", mission_data["organization"]],
+        ["Location", mission_data["location"]],
+        ["Task / Description", mission_data["task"]],
+        ["Date", mission_data["date"]],
+        ["Volunteer Capacity", str(mission_data["capacity"])],
+        ["Status", mission_data["status"]],
+    ]
+
+    details_table = Table(
+        [
+            [
+                Paragraph(f"<b>{safe_text(label)}</b>", styles["BodyText"]),
+                Paragraph(safe_text(value), styles["BodyText"]),
+            ]
+            for label, value in details
+        ],
+        colWidths=[42 * mm, 130 * mm],
+        repeatRows=0,
+    )
+    details_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#EFF6FF")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+
+    story.extend([
+        details_table,
+        Spacer(1, 8 * mm),
+        Paragraph(
+            "Applicant Details"
+            if role == "ngo"
+            else "My Application",
+            styles["Heading2"],
+        ),
+        Paragraph(
+            f"Total applicants: {len(applicant_data)}"
+            if role == "ngo"
+            else "Your submitted application details",
+            styles["BodyText"],
+        ),
+        Spacer(1, 3 * mm),
+    ])
+
+    if role == "ngo":
+        applicant_rows = [[
+            "Name", "Email", "Phone",
+            "Organization", "Status", "Applied At",
+        ]]
+
+        for applicant in applicant_data:
+            applicant_rows.append([
+                Paragraph(safe_text(applicant["name"]), styles["BodyText"]),
+                Paragraph(safe_text(applicant["email"]), styles["BodyText"]),
+                Paragraph(safe_text(applicant["phone"]), styles["BodyText"]),
+                Paragraph(safe_text(applicant["organization"]), styles["BodyText"]),
+                Paragraph(safe_text(applicant["status"]), styles["BodyText"]),
+                Paragraph(safe_text(applicant["applied_at"]), styles["BodyText"]),
+            ])
+
+        applicants_table = Table(
+            applicant_rows,
+            colWidths=[27*mm, 37*mm, 23*mm, 30*mm, 20*mm, 35*mm],
+            repeatRows=1,
+        )
+        applicants_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1769E8")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        story.append(applicants_table)
+
+    elif applicant_data:
+        applicant = applicant_data[0]
+        for label, key in [
+            ("Name", "name"),
+            ("Email", "email"),
+            ("Phone", "phone"),
+            ("Organization", "organization"),
+            ("Application Status", "status"),
+            ("Applied At", "applied_at"),
+        ]:
+            story.append(Paragraph(
+                f"<b>{label}:</b> {safe_text(applicant[key])}",
+                styles["BodyText"],
+            ))
+            story.append(Spacer(1, 3 * mm))
+
+    doc.build(story)
+    buffer.seek(0)
+
+    filename = f"RESQ_Mission_{mission_id}.pdf"
+
+    return send_file(
+        buffer,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=filename,
     )
 
 
