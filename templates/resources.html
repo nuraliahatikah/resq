@@ -1,55 +1,439 @@
+
 {% extends "dashboard_layout.html" %}
 {% block title %}Resource Inventory | RESQ{% endblock %}
+
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-  <h1 style="font-size:22px;margin:0">Resource Inventory</h1>
-  <button class="btn" type="button" onclick="document.getElementById('request-modal').classList.add('open')">Request More Resources</button>
+<style>
+  .inv-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:24px;
+  }
+
+  .inv-header h1 {
+    margin:0;
+    font-size:27px;
+    color:#12372A;
+  }
+
+  .inv-muted {
+    color:#718278;
+    font-size:13px;
+    margin-top:7px;
+  }
+
+  .inv-button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    border:0;
+    border-radius:10px;
+    padding:11px 16px;
+    background:#047857;
+    color:white;
+    text-decoration:none;
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+  }
+
+  .inv-button:hover { background:#065F46; }
+
+  .inv-button.secondary {
+    color:#166534;
+    background:#DCFCE7;
+  }
+
+  .inv-button.danger {
+    background:#FEE2E2;
+    color:#B91C1C;
+  }
+
+  .inv-stats {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:16px;
+    margin-bottom:24px;
+  }
+
+  .inv-stat {
+    padding:21px;
+    background:white;
+    border:1px solid #E2EDE6;
+    border-radius:16px;
+    box-shadow:0 5px 18px rgba(15,60,35,.04);
+  }
+
+  .inv-stat-label {
+    color:#64756B;
+    font-size:13px;
+    font-weight:600;
+  }
+
+  .inv-stat-number {
+    display:block;
+    margin-top:12px;
+    font-size:29px;
+    font-weight:800;
+    color:#12372A;
+  }
+
+  .inv-panel {
+    padding:22px;
+    margin-bottom:24px;
+    background:white;
+    border:1px solid #E2EDE6;
+    border-radius:16px;
+    box-shadow:0 5px 18px rgba(15,60,35,.04);
+  }
+
+  .inv-panel h2 {
+    margin:0 0 17px;
+    font-size:18px;
+    color:#12372A;
+  }
+
+  .inv-grid {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:15px;
+  }
+
+  .inv-field label {
+    display:block;
+    margin-bottom:7px;
+    font-size:12px;
+    font-weight:700;
+    color:#34483B;
+  }
+
+  .inv-field input,
+  .inv-field select,
+  .inv-field textarea {
+    box-sizing:border-box;
+    width:100%;
+    padding:11px 12px;
+    border:1px solid #D9E5DE;
+    border-radius:9px;
+    background:#FAFCFB;
+    font:inherit;
+    font-size:13px;
+  }
+
+  .inv-field input:focus,
+  .inv-field select:focus,
+  .inv-field textarea:focus {
+    outline:2px solid #A7F3D0;
+    border-color:#059669;
+  }
+
+  .inv-table-wrap { overflow-x:auto; }
+
+  .inv-table {
+    width:100%;
+    border-collapse:collapse;
+    min-width:650px;
+  }
+
+  .inv-table th {
+    padding:13px 12px;
+    background:#F3F8F4;
+    color:#52645A;
+    font-size:11px;
+    text-transform:uppercase;
+    text-align:left;
+    letter-spacing:.5px;
+  }
+
+  .inv-table td {
+    padding:15px 12px;
+    border-bottom:1px solid #EDF2EE;
+    font-size:13px;
+    vertical-align:middle;
+  }
+
+  .inv-item-name { font-weight:750; color:#203D2D; }
+
+  .inv-pill {
+    display:inline-block;
+    padding:5px 9px;
+    border-radius:20px;
+    font-size:11px;
+    font-weight:750;
+  }
+
+  .inv-pill.ok { background:#DCFCE7; color:#166534; }
+  .inv-pill.low { background:#FEF3C7; color:#92400E; }
+
+  .inv-inline {
+    display:flex;
+    gap:7px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+
+  .inv-inline input {
+    width:78px;
+    box-sizing:border-box;
+    padding:8px;
+    border:1px solid #D9E5DE;
+    border-radius:8px;
+  }
+
+  .inv-empty {
+    padding:28px;
+    color:#718278;
+    text-align:center;
+  }
+
+  @media(max-width:700px) {
+    .inv-stats { grid-template-columns:1fr; }
+    .inv-grid { grid-template-columns:1fr; }
+    .inv-panel { padding:16px; }
+    .inv-header h1 { font-size:23px; }
+  }
+</style>
+
+{% set available_total = inventory | sum(attribute='available') %}
+{% set in_use_total = inventory | sum(attribute='in_use') %}
+{% set reserved_total = inventory | sum(attribute='reserved') %}
+
+<div class="inv-header">
+  <div>
+    <h1>Resource Inventory</h1>
+    <div class="inv-muted">
+      Monitor relief supplies and manage stock for disaster response.
+    </div>
+  </div>
+
+  <button class="inv-button"
+          type="button"
+          onclick="document.getElementById('request-panel').scrollIntoView({behavior:'smooth'})">
+    ＋ Request Resources
+  </button>
 </div>
-<div class="card" style="overflow:auto">
-  <table class="table">
-    <thead><tr><th>Item</th><th>Available</th><th>In Use</th><th>Reserved</th><th>Total</th></tr></thead>
-    <tbody>
-      {% for row in inventory %}
-      <tr>
-        <td>{{ row.item }}</td>
-        <td>{{ row.available }}</td>
-        <td>{{ row.in_use }}</td>
-        <td>{{ row.reserved }}</td>
-        <td>{{ row.total }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+<div class="inv-stats">
+  <div class="inv-stat">
+    <div class="inv-stat-label">Available Stock</div>
+    <span class="inv-stat-number">{{ "{:,}".format(available_total) }}</span>
+    <div class="inv-muted">Ready for deployment</div>
+  </div>
+
+  <div class="inv-stat">
+    <div class="inv-stat-label">Currently In Use</div>
+    <span class="inv-stat-number">{{ "{:,}".format(in_use_total) }}</span>
+    <div class="inv-muted">Allocated to ongoing activities</div>
+  </div>
+
+  <div class="inv-stat">
+    <div class="inv-stat-label">Reserved Stock</div>
+    <span class="inv-stat-number">{{ "{:,}".format(reserved_total) }}</span>
+    <div class="inv-muted">Set aside for planned needs</div>
+  </div>
 </div>
-{% if requests %}
-  <h2 style="font-size:16px;margin:24px 0 12px">Recent Requests</h2>
-  <div class="card">
-    <table class="table">
-      <thead><tr><th>Item</th><th>Quantity</th><th>Notes</th><th>Submitted</th></tr></thead>
+
+<div class="inv-panel">
+  <h2>Stock Overview</h2>
+
+  <div class="inv-table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Resource</th>
+          <th>Available</th>
+          <th>In Use</th>
+          <th>Reserved</th>
+          <th>Total</th>
+          <th>Stock Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
       <tbody>
-        {% for item in requests %}
-        <tr><td>{{ item.item }}</td><td>{{ item.quantity }}</td><td>{{ item.notes }}</td><td>{{ item.created_at }}</td></tr>
+        {% for row in inventory %}
+        <tr>
+          <td>
+            <span class="inv-item-name">{{ row.item }}</span>
+          </td>
+          <td>{{ "{:,}".format(row.available) }}</td>
+          <td>{{ "{:,}".format(row.in_use) }}</td>
+          <td>{{ "{:,}".format(row.reserved) }}</td>
+          <td><strong>{{ "{:,}".format(row.total) }}</strong></td>
+          <td>
+            {% if row.available <= 20 %}
+              <span class="inv-pill low">Low stock</span>
+            {% else %}
+              <span class="inv-pill ok">Available</span>
+            {% endif %}
+          </td>
+          <td>
+            <details>
+              <summary style="cursor:pointer;color:#047857;font-weight:700">
+                Edit stock
+              </summary>
+
+              <form method="POST" style="margin-top:12px">
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="item_id" value="{{ row.id }}">
+
+                <label>Available
+                  <input type="number" name="available"
+                         min="0" value="{{ row.available }}" required>
+                </label>
+
+                <label>In use
+                  <input type="number" name="in_use"
+                         min="0" value="{{ row.in_use }}" required>
+                </label>
+
+                <label>Reserved
+                  <input type="number" name="reserved"
+                         min="0" value="{{ row.reserved }}" required>
+                </label>
+
+                <button class="inv-button" type="submit"
+                        style="margin-top:8px">
+                  Save
+                </button>
+              </form>
+
+              <form method="POST"
+                    onsubmit="return confirm('Delete this resource from inventory?');"
+                    style="margin-top:8px">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="item_id" value="{{ row.id }}">
+                <button class="inv-button danger" type="submit">
+                  Delete
+                </button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="inv-empty">
+            No inventory items found.
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-{% endif %}
-<div id="request-modal" class="modal">
-  <form class="modal-card" method="post">
-    <h2 style="margin-top:0">Request More Resources</h2>
-    <label class="field">Item
-      <select name="item">
-        {% for row in inventory %}<option>{{ row.item }}</option>{% endfor %}
-      </select>
-    </label>
-    <div style="height:12px"></div>
-    <label class="field">Quantity<input type="number" name="quantity" min="1" value="10" required /></label>
-    <div style="height:12px"></div>
-    <label class="field">Notes<textarea name="notes" rows="3" placeholder="Why are these resources needed?"></textarea></label>
-    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
-      <button class="btn-outline btn" type="button" onclick="document.getElementById('request-modal').classList.remove('open')">Cancel</button>
-      <button class="btn" type="submit">Submit Request</button>
+</div>
+
+<div class="inv-panel">
+  <h2>＋ Add Resource</h2>
+
+  <form method="POST">
+    <input type="hidden" name="action" value="add">
+
+    <div class="inv-grid">
+      <div class="inv-field">
+        <label>Resource Name</label>
+        <input type="text" name="item"
+               placeholder="e.g. Emergency Food Packs"
+               maxlength="255" required>
+      </div>
+
+      <div class="inv-field">
+        <label>Available Quantity</label>
+        <input type="number" name="available"
+               min="0" value="0" required>
+      </div>
+
+      <div class="inv-field">
+        <label>In-use Quantity</label>
+        <input type="number" name="in_use"
+               min="0" value="0" required>
+      </div>
+
+      <div class="inv-field">
+        <label>Reserved Quantity</label>
+        <input type="number" name="reserved"
+               min="0" value="0" required>
+      </div>
     </div>
+
+    <button class="inv-button" type="submit" style="margin-top:18px">
+      Add to Inventory
+    </button>
   </form>
 </div>
+
+<div class="inv-panel" id="request-panel">
+  <h2>Request More Resources</h2>
+
+  <form method="POST">
+    <input type="hidden" name="action" value="request">
+
+    <div class="inv-grid">
+      <div class="inv-field">
+        <label>Resource</label>
+        <select name="item_id" required>
+          {% for row in inventory %}
+          <option value="{{ row.id }}">{{ row.item }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="inv-field">
+        <label>Quantity Needed</label>
+        <input type="number" name="quantity"
+               min="1" value="10" required>
+      </div>
+
+      <div class="inv-field">
+        <label>Reason for Request</label>
+        <input type="text" name="notes"
+               placeholder="e.g. Flood relief distribution">
+      </div>
+    </div>
+
+    <button class="inv-button" type="submit" style="margin-top:18px">
+      Submit Request
+    </button>
+  </form>
+</div>
+
+{% if requests %}
+<div class="inv-panel">
+  <h2>Recent Resource Requests</h2>
+
+  <div class="inv-table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Resource</th>
+          <th>Quantity</th>
+          <th>Reason</th>
+          <th>Submitted</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for item in requests %}
+        <tr>
+          <td class="inv-item-name">{{ item.item }}</td>
+          <td>{{ item.quantity }}</td>
+          <td>{{ item.notes or '-' }}</td>
+          <td>
+            {% if item.created_at %}
+              {{ item.created_at.strftime('%d %b %Y, %I:%M %p') }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 {% endblock %}
