@@ -423,10 +423,10 @@
           <td>{{ item.notes or '-' }}</td>
           <td>
             {% if item.created_at %}
-              {{ item.created_at.strftime('%d %b %Y, %I:%M %p') }}
-            {% else %}
-              -
-            {% endif %}
+            {{ item.created_at }}
+          {% else %}
+            -
+          {% endif %}
           </td>
         </tr>
         {% endfor %}
