@@ -999,81 +999,29 @@ def mission_pdf(mission_id):
 
 
 
+
 @app.route("/dashboard")
 def dashboard():
-    # Load dashboard statistics from PostgreSQL.
+    reports = store.get_database_reports()
+
+    predictions = get_predictions()
+    high_risk_count = sum(
+        1 for prediction in predictions
+        if prediction["risk"] == "High"
+    )
+
     with SessionLocal() as db:
-        # 1. Total emergency reports
-        reports_count = db.query(ReportEmergency).count()
-
-        # 2. Registered volunteers
-        active_volunteers = (
-            db.query(User)
-            .filter(User.role == "volunteer")
-            .count()
-        )
-
-        # 3. Total resource requests
         request_count = db.query(ResourceRequest).count()
 
-        # 4. Emergency reports for the table
-        reports = (
-            db.query(ReportEmergency)
-            .order_by(ReportEmergency.created_at.desc())
-            .all()
-        )
-
-        # 5. Group reports by state using their location.
-        state_counts = {}
-        for report in reports:
-            parts = (report.location or "").rsplit(",", 1)
-            state = parts[-1].strip() if len(parts) > 1 else "Unknown"
-            state_counts[state] = state_counts.get(state, 0) + 1
-
-        chart_colors = [
-            "#1769E8", "#16A34A", "#F59E0B",
-            "#9333EA", "#EF4444", "#0891B2",
-        ]
-
-        by_state = [
-            {
-                "name": state,
-                "value": count,
-                "color": chart_colors[i % len(chart_colors)],
-            }
-            for i, (state, count) in enumerate(
-                sorted(state_counts.items())
-            )
-        ]
-
-        # 6. Resource distribution from inventory records.
-        inventory_items = (
-            db.query(InventoryItem)
-            .order_by(InventoryItem.item)
-            .all()
-        )
-
-        resources = [
-            {
-                "name": item.item,
-                "value": item.available + item.in_use + item.reserved,
-                "color": chart_colors[i % len(chart_colors)],
-            }
-            for i, item in enumerate(inventory_items)
-        ]
-
-    # Keep the existing prediction trend until we connect
-    # the actual machine-learning prediction results.
     return render_template(
         "dashboard.html",
-        reports_count=reports_count,
-        active_volunteers=active_volunteers,
-        high_risk_areas=0,
-        request_count=request_count,
+        reports_count=len(reports),
         reports=reports,
+        request_count=request_count,
+        high_risk_count=high_risk_count,
         trend=FLOOD_TREND,
-        by_state=by_state,
-        resources=resources,
+        by_state=store.get_reports_by_state(),
+        resources=RESOURCE_DISTRIBUTION,
         active="dashboard",
         layout="ngo",
     )
