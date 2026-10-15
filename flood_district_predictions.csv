@@ -1,9 +1,9 @@
-District,Latitude,Longitude,Prediction_Date,Predicted_Risk,Risk_Probability,Probability_Low,Probability_Medium,Probability_High,Training_Label_On_Latest_Row,Coordinates_Status
-Johor Bahru,1.4927,103.7414,2025-12-31,Medium,0.8176,0.0016,0.8176,0.1807,Medium,available
-Kota Bharu,6.1254,102.2381,2025-12-31,Medium,0.9641,0.01,0.9641,0.0258,Medium,available
-Kota Kinabalu,5.9804,116.0735,2025-12-31,Low,0.9546,0.9546,0.039,0.0064,Low,available
-Kuala Lumpur,3.139,101.6869,2025-12-31,High,0.9262,0.0121,0.0616,0.9262,High,available
-Kuantan,3.8168,103.3317,2025-12-31,Low,0.8541,0.8541,0.0977,0.0482,Low,available
-Kuching,1.5533,110.3592,2025-12-31,High,0.9926,0.0,0.0074,0.9926,High,available
-Melaka,2.1896,102.2501,2025-12-31,Low,0.9589,0.9589,0.022,0.0191,Low,available
-Shah Alam,3.0733,101.5185,2025-12-31,Medium,0.9438,0.0412,0.9438,0.0149,Medium,available
+District,Latitude,Longitude,Prediction_Date,Predicted_Risk,Risk_Probability,Probability_Low,Probability_Medium,Probability_High,Coordinates_Status,Forecast_Type
+Johor Bahru,1.4927,103.7414,2027-01-01,Medium,0.9936,0.0038,0.9936,0.0027,historical coordinates,Historical January baseline scenario
+Kota Bharu,6.1254,102.2381,2027-01-01,Medium,0.9964,0.0006,0.9964,0.003,historical coordinates,Historical January baseline scenario
+Kota Kinabalu,5.9804,116.0735,2027-01-01,Low,0.9894,0.9894,0.0106,0.0,historical coordinates,Historical January baseline scenario
+Kuala Lumpur,3.139,101.6869,2027-01-01,Low,0.9886,0.9886,0.0024,0.009,historical coordinates,Historical January baseline scenario
+Kuantan,3.8077,103.326,2027-01-01,Medium,0.9775,0.015,0.9775,0.0075,historical coordinates,Historical January baseline scenario
+Kuching,1.5533,110.3592,2027-01-01,Medium,0.8355,0.0915,0.8355,0.0729,historical coordinates,Historical January baseline scenario
+Melaka,2.1896,102.2501,2027-01-01,Low,0.9951,0.9951,0.0049,0.0,historical coordinates,Historical January baseline scenario
+Shah Alam,3.0738,101.5183,2027-01-01,Low,0.9869,0.9869,0.0131,0.0,historical coordinates,Historical January baseline scenario

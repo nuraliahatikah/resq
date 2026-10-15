@@ -1012,12 +1012,16 @@ def dashboard():
 
     with SessionLocal() as db:
         request_count = db.query(ResourceRequest).count()
+        volunteer_count = db.query(User).filter(
+    User.role == "volunteer"
+).count()
 
     return render_template(
         "dashboard.html",
         reports_count=len(reports),
         reports=reports,
         request_count=request_count,
+        volunteer_count=volunteer_count,
         high_risk_count=high_risk_count,
         trend=FLOOD_TREND,
         by_state=store.get_reports_by_state(),

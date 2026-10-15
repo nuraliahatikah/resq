@@ -357,6 +357,12 @@ console.log("Number of emergency reports:", emergencyReports.length);
     "heatmap"
   );
 
+  // Toggle Random Forest district prediction markers
+  const predictionLayer = mapApi.layers.predictions;
+
+  if (predictionLayer) {
+    predictionLayer.addTo(mapApi.map);
+  }
 
   bindLayer(
     "layer-ngo",
