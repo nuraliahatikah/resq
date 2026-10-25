@@ -526,9 +526,12 @@
       {{ mission.organization or 'NGO Malaysia' }}
     </p>
     <p>
-      <strong>Volunteer slots:</strong>
-      {{ mission.filled }} / {{ mission.capacity }}
-    </p>
+    Approved Volunteers: {{ mission.filled }} / {{ mission.capacity }}
+  </p>
+
+  <p>
+      Remaining Slots: {{ [mission.capacity - mission.filled, 0] | max }}
+  </p>
 
     {% if role == 'ngo' %}
 
@@ -546,16 +549,44 @@
                 <th>Email</th>
                 <th>Phone</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {% for applicant in mission.applicants %}
               <tr>
-                <td>{{ applicant.name }}</td>
-                <td>{{ applicant.email }}</td>
-                <td>{{ applicant.phone or '-' }}</td>
-                <td>{{ applicant.status }}</td>
-              </tr>
+    <td>{{ applicant.name }}</td>
+    <td>{{ applicant.email }}</td>
+    <td>{{ applicant.phone or '-' }}</td>
+    <td>{{ applicant.status }}</td>
+    <td>
+        {% if applicant.status in ['Applied', 'Pending'] %}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <form method="POST">
+                    <input type="hidden" name="action"
+                           value="approve_application">
+                    <input type="hidden" name="application_id"
+                           value="{{ applicant.id }}">
+                    <button class="btn btn-green" type="submit">
+                        Approve
+                    </button>
+                </form>
+
+                <form method="POST">
+                    <input type="hidden" name="action"
+                           value="reject_application">
+                    <input type="hidden" name="application_id"
+                           value="{{ applicant.id }}">
+                    <button class="btn mission-delete" type="submit">
+                        Reject
+                    </button>
+                </form>
+            </div>
+        {% else %}
+            —
+        {% endif %}
+    </td>
+</tr>
               {% endfor %}
             </tbody>
           </table>

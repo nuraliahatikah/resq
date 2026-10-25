@@ -42,7 +42,8 @@ from models import (
     MissionApplication,
     ResourceRequest,
     InventoryItem,
-    )
+    Notification,
+)
 
 from data.mock_data import (
     FLOOD_TREND,
@@ -530,6 +531,88 @@ def volunteer():
             if role == "ngo":
                 action = request.form.get("action")
 
+                if action in {"approve_application", "reject_application"}:
+                    try:
+                        application_id = int(
+                            request.form.get("application_id") or 0
+                        )
+                    except (TypeError, ValueError):
+                        application_id = 0
+
+                    application = db.get(
+                        MissionApplication, application_id
+                    )
+
+                    mission = (
+                        db.get(Mission, application.mission_id)
+                        if application else None
+                    )
+
+                    if not application or not mission:
+                        flash("Application or mission not found.")
+
+                    elif mission.created_by != user_id:
+                        flash(
+                            "You cannot review applications for this mission."
+                        )
+
+                    elif application.status not in {"Applied", "Pending"}:
+                        flash("This application has already been reviewed.")
+
+                    else:
+                        if action == "approve_application":
+                            approved_count = (
+                                db.query(MissionApplication)
+                                .filter_by(
+                                    mission_id=mission.id,
+                                    status="Approved",
+                                )
+                                .count()
+                            )
+
+                            if approved_count >= mission.capacity:
+                                flash(
+                                    "This mission has no remaining volunteer slots."
+                                )
+                                return redirect(url_for("volunteer"))
+
+                            application.status = "Approved"
+
+                            db.add(Notification(
+                                user_id=application.volunteer_id,
+                                kind="application",
+                                title="Mission Application Approved",
+                                location=mission.location,
+                                description=(
+                                    f"Your application for '{mission.title}' "
+                                    "has been approved by the NGO Coordinator."
+                                ),
+                                unread=True,
+                            ))
+
+                            flash("Volunteer application approved!")
+
+                        else:
+                            application.status = "Rejected"
+
+                            db.add(Notification(
+                                user_id=application.volunteer_id,
+                                kind="application",
+                                title="Mission Application Rejected",
+                                location=mission.location,
+                                description=(
+                                    f"Your application for '{mission.title}' "
+                                    "has been rejected by the NGO Coordinator."
+                                ),
+                                unread=True,
+                            ))
+
+                            flash("Volunteer application rejected!")
+
+                        db.commit()
+
+                    return redirect(url_for("volunteer"))
+                
                 if action == "create":
                     organization = (
                         request.form.get("organization") or ""
@@ -551,13 +634,14 @@ def volunteer():
                     else:
                         user = db.get(User, user_id)
                         mission = Mission(
-                            title=title,
-                            location=location,
-                            task=task,
-                            mission_date=mission_date,
-                            capacity=capacity,
-                            organization=organization,
-                        )
+                        title=title,
+                        location=location,
+                        task=task,
+                        mission_date=mission_date,
+                        capacity=capacity,
+                        organization=organization,
+                        created_by=user_id,
+                    )
                         db.add(mission)
                         db.commit()
                         flash("Mission created successfully!")
@@ -729,16 +813,15 @@ def volunteer():
 
         applicants_by_mission = {}
         for application, user in applications:
-            applicants_by_mission.setdefault(
-                application.mission_id, []
-            ).append({
-                "name": user.full_name,
-                "email": user.email,
-                "phone": user.phone,
-                "organization": user.organization,
-                "status": application.status,
-                "applied_at": application.applied_at,
-            })
+            applicants_by_mission.setdefault(application.mission_id, []).append({
+            "id": application.id,
+            "name": user.full_name,
+            "email": user.email,
+            "phone": user.phone,
+            "organization": user.organization,
+            "status": application.status,
+            "applied_at": application.applied_at,
+        })
 
         applied_ids = {
             application.mission_id
@@ -750,9 +833,9 @@ def volunteer():
         for mission in db_missions:
             applicant_list = applicants_by_mission.get(mission.id, [])
             filled = sum(
-                1 for applicant in applicant_list
-                if applicant["status"] == "Applied"
-            )
+            1 for applicant in applicant_list
+            if applicant["status"] == "Approved"
+        )
 
             if role == "volunteer" and tab == "mine":
                 if mission.id not in applied_ids:
@@ -1195,11 +1278,65 @@ def resources():
 
 @app.route("/notifications")
 def notifications():
-    selected_id = request.args.get("id") or (store.notifications[0]["id"] if store.notifications else "")
-    selected = store.mark_notification_read(selected_id) if selected_id else None
+    user_id = session.get("user_id")
+
+    if not user_id:
+        flash("Please log in to view your notifications.")
+        return redirect(url_for("login"))
+
+    selected_id = request.args.get("id", type=int)
+
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+
+        if not user:
+            session.clear()
+            flash("Please log in again.")
+            return redirect(url_for("login"))
+
+        db_notifications = (
+            db.query(Notification)
+            .filter_by(user_id=user.id)
+            .order_by(Notification.created_at.desc())
+            .all()
+        )
+
+        notifications = []
+
+        for item in db_notifications:
+            notifications.append({
+                "id": item.id,
+                "title": item.title,
+                "kind": item.kind,
+                "location": item.location or "RESQ",
+                "meta": item.location or "Mission application update",
+                "description": item.description or "",
+                "date": item.created_at.strftime("%d %B %Y"),
+                "time": item.created_at.strftime("%I:%M %p"),
+                "datetime_label": item.created_at.strftime(
+                    "%d %B %Y, %I:%M %p"
+                ),
+                "unread": item.unread,
+            })
+
+        selected = next(
+            (
+                item for item in notifications
+                if item["id"] == selected_id
+            ),
+            notifications[0] if notifications else None,
+        )
+
+        if selected:
+            selected_record = db.get(Notification, selected["id"])
+            if selected_record and selected_record.unread:
+                selected_record.unread = False
+                selected["unread"] = False
+                db.commit()
+
     return render_template(
         "notifications.html",
-        notifications=store.notifications,
+        notifications=notifications,
         selected=selected,
         active="messages",
         layout="ngo",

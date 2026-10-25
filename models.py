@@ -162,6 +162,11 @@ class Notification(Base):
         primary_key=True,
         autoincrement=True
     )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
+    )
 
     kind: Mapped[str] = mapped_column(
         String(50),
