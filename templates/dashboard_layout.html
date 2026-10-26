@@ -1,11 +1,19 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from "macros.html" import sidebar %}
+
 {% block body %}
-<div class="dash">
-  {{ sidebar(layout|default('ngo'), active|default('')) }}
-  <div class="dash-main">
-    <button class="menu-btn btn" type="button" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
-    {% block content %}{% endblock %}
-  </div>
-</div>
+  {% if session.get('user_id') %}
+    <div class="dash">
+      {{ sidebar(session.get('role', 'volunteer'), active|default('')) }}
+      <div class="dash-main">
+        <button class="menu-btn btn" type="button"
+                onclick="document.getElementById('sidebar').classList.toggle('open')">
+          Menu
+        </button>
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  {% else %}
+    {% block public_content %}{% endblock %}
+  {% endif %}
 {% endblock %}

@@ -823,11 +823,38 @@ def volunteer():
             "applied_at": application.applied_at,
         })
 
-        applied_ids = {
+            applied_ids = {
             application.mission_id
             for application, user in applications
             if user.id == user_id
+            and application.status == "Approved"
         }
+
+        missions = []
+        for mission in db_missions:
+            applicant_list = applicants_by_mission.get(mission.id, [])
+
+            filled = sum(
+                1 for applicant in applicant_list
+                if applicant["status"] == "Approved"
+            )
+
+            if role == "volunteer" and tab == "mine":
+                if mission.id not in applied_ids:
+                    continue
+
+            missions.append({
+                "id": mission.id,
+                "title": mission.title,
+                "location": mission.location,
+                "task": mission.task,
+                "date": mission.mission_date,
+                "capacity": mission.capacity,
+                "organization": mission.organization,
+                "status": mission.status,
+                "filled": filled,
+                "applicants": applicant_list,
+            })
 
         missions = []
         for mission in db_missions:
@@ -1085,6 +1112,12 @@ def mission_pdf(mission_id):
 
 @app.route("/dashboard")
 def dashboard():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "ngo":
+        return redirect(url_for("volunteer"))
+
     reports = store.get_database_reports()
 
     predictions = get_predictions()
@@ -1116,6 +1149,12 @@ def dashboard():
 
 @app.route("/resources", methods=["GET", "POST"])
 def resources():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "ngo":
+        return redirect(url_for("volunteer"))
+
     if request.method == "POST":
         action = request.form.get("action", "request").strip()
 
@@ -1339,12 +1378,15 @@ def notifications():
         notifications=notifications,
         selected=selected,
         active="messages",
-        layout="ngo",
+        layout=session.get("role", "volunteer"),
     )
 
 
 @app.route("/profile", methods=["GET", "POST"])
 def profile():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
     error = None
     if request.method == "POST":
         action = request.form.get("action")
@@ -1372,7 +1414,12 @@ def profile():
         else:
             flash("Password updated")
             return redirect(url_for("profile"))
-    return render_template("profile.html", error=error, active="settings", layout="ngo")
+    return render_template(
+    "profile.html",
+    error=error,
+    active="settings",
+    layout=session.get("role", "volunteer"),
+)
 
 
 @app.route("/about")

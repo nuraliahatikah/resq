@@ -1,6 +1,23 @@
 {% extends "base.html" %}
-{% from "macros.html" import public_nav %}
+{% from "macros.html" import public_nav, sidebar with context %}
+
 {% block body %}
-{{ public_nav(current|default('')) }}
-{% block content %}{% endblock %}
+  {% if session.get('user_id') %}
+    <div class="dash">
+      {{ sidebar(session.get('role', 'volunteer'), current|default(active|default(''))) }}
+      <div class="dash-main">
+        <button class="menu-btn btn" type="button"
+                onclick="document.getElementById('sidebar').classList.toggle('open')">
+          Menu
+        </button>
+  {% else %}
+    {{ public_nav(current|default('')) }}
+  {% endif %}
+
+  {% block content %}{% endblock %}
+
+  {% if session.get('user_id') %}
+      </div>
+    </div>
+  {% endif %}
 {% endblock %}

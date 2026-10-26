@@ -31,27 +31,70 @@
 {% endif %}
 {% endmacro %}
 
+
+
+
 {% macro public_nav(current='') %}
+{% set logged_in = session.get('user_id') %}
+{% set role = session.get('role', '') %}
 <header class="nav-wrap">
   <div class="navbar">
     {{ logo() }}
     <nav class="nav-links">
-      <a href="{{ url_for('home') }}" class="{{ 'active' if current=='home' }}">Home</a>
-      <a href="{{ url_for('disaster_map') }}" class="{{ 'active' if current=='map' }}">Disaster Map</a>
-      <a href="{{ url_for('report_emergency') }}" class="{{ 'active' if current=='report' }}">Report Emergency</a>
-      <a href="{{ url_for('volunteer') }}" class="{{ 'active' if current=='volunteer' }}">Volunteer</a>
-      <a href="{{ url_for('about') }}" class="{{ 'active' if current=='about' }}">About Us</a>
-      <a class="nav-login" href="{{ url_for('login') }}">Login</a>
+      <a href="{{ url_for('home') }}" class="{{ 'active' if current=='home' else '' }}">Home</a>
+      <a href="{{ url_for('disaster_map') }}" class="{{ 'active' if current=='map' else '' }}">Disaster Map</a>
+      <a href="{{ url_for('report_emergency') }}" class="{{ 'active' if current=='report' else '' }}">Report Emergency</a>
+
+      {% if logged_in and role == 'volunteer' %}
+        <a href="{{ url_for('volunteer', tab='available') }}" class="{{ 'active' if current=='volunteer' else '' }}">Available Missions</a>
+        <a href="{{ url_for('volunteer', tab='mine') }}">My Missions</a>
+        <a href="{{ url_for('notifications') }}">Notifications</a>
+        <a href="{{ url_for('profile') }}">Profile</a>
+        <a class="nav-login" href="{{ url_for('logout') }}">Logout</a>
+      {% elif logged_in and role == 'ngo' %}
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('volunteer') }}">Mission Management</a>
+        <a href="{{ url_for('resources') }}">Resources</a>
+        <a href="{{ url_for('notifications') }}">Notifications</a>
+        <a href="{{ url_for('profile') }}">Profile</a>
+        <a class="nav-login" href="{{ url_for('logout') }}">Logout</a>
+      {% else %}
+        <a href="{{ url_for('volunteer') }}" class="{{ 'active' if current=='volunteer' else '' }}">Volunteer</a>
+        <a href="{{ url_for('about') }}" class="{{ 'active' if current=='about' else '' }}">About Us</a>
+        <a class="nav-login" href="{{ url_for('login') }}">Login</a>
+        <a href="{{ url_for('register') }}">Register</a>
+      {% endif %}
     </nav>
-    <button class="menu-btn btn" type="button" onclick="document.getElementById('mobile-nav').classList.toggle('open')" aria-label="Open menu">Menu</button>
+
+    <button class="menu-btn btn" type="button"
+      onclick="document.getElementById('mobile-nav').classList.toggle('open')"
+      aria-label="Open menu">Menu</button>
   </div>
+
   <nav id="mobile-nav" class="mobile-nav">
     <p><a href="{{ url_for('home') }}">Home</a></p>
     <p><a href="{{ url_for('disaster_map') }}">Disaster Map</a></p>
     <p><a href="{{ url_for('report_emergency') }}">Report Emergency</a></p>
-    <p><a href="{{ url_for('volunteer') }}">Volunteer</a></p>
-    <p><a href="{{ url_for('about') }}">About Us</a></p>
-    <p><a href="{{ url_for('login') }}">Login</a></p>
+
+    {% if logged_in and role == 'volunteer' %}
+      <p><a href="{{ url_for('volunteer', tab='available') }}">Available Missions</a></p>
+      <p><a href="{{ url_for('volunteer', tab='mine') }}">My Missions</a></p>
+      <p><a href="{{ url_for('notifications') }}">Notifications</a></p>
+      <p><a href="{{ url_for('profile') }}">Profile</a></p>
+      <p><a href="{{ url_for('logout') }}">Logout</a></p>
+    {% elif logged_in and role == 'ngo' %}
+      <p><a href="{{ url_for('dashboard') }}">Dashboard</a></p>
+      <p><a href="{{ url_for('volunteer') }}">Mission Management</a></p>
+      <p><a href="{{ url_for('resources') }}">Resources</a></p>
+      <p><a href="{{ url_for('notifications') }}">Notifications</a></p>
+      <p><a href="{{ url_for('profile') }}">Profile</a></p>
+      <p><a href="{{ url_for('logout') }}">Logout</a></p>
+    {% else %}
+      <p><a href="{{ url_for('volunteer') }}">Volunteer</a></p>
+      <p><a href="{{ url_for('about') }}">About Us</a></p>
+      <p><a href="{{ url_for('login') }}">Login</a></p>
+      <p><a href="{{ url_for('register') }}">Register</a></p>
+    {% endif %}
   </nav>
 </header>
 {% endmacro %}
@@ -59,24 +102,30 @@
 {% macro sidebar(variant='ngo', active='') %}
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-logo">{{ logo(true) }}</div>
+
   {% if variant == 'ngo' %}
-    <a class="{{ 'active' if active=='dashboard' }}" href="{{ url_for('dashboard') }}">{{ icon('dash') }} Dashboard</a>
-    <a class="{{ 'active' if active=='reports' }}" href="{{ url_for('notifications') }}">{{ icon('file') }} Reports</a>
+    <a class="{{ 'active' if active=='dashboard' else '' }}" href="{{ url_for('dashboard') }}">{{ icon('dash') }} Dashboard</a>
+    <a href="{{ url_for('volunteer') }}">{{ icon('users') }} Mission Management</a>
+    <a class="{{ 'active' if active=='resources' else '' }}" href="{{ url_for('resources') }}">{{ icon('box') }} Resources</a>
+    <a class="{{ 'active' if active=='messages' else '' }}" href="{{ url_for('notifications') }}">{{ icon('bell') }} Notifications</a>
+    <a class="{{ 'active' if active=='settings' else '' }}" href="{{ url_for('profile') }}">{{ icon('settings') }} Profile & Settings</a>
     <a href="{{ url_for('disaster_map') }}">{{ icon('map') }} Prediction Map</a>
-    <a class="{{ 'active' if active=='resources' }}" href="{{ url_for('resources') }}">{{ icon('box') }} Resources</a>
-    <a href="{{ url_for('volunteer') }}">{{ icon('users') }} Volunteers</a>
-    <a class="{{ 'active' if active=='messages' }}" href="{{ url_for('notifications') }}">{{ icon('bell') }} Messages</a>
-    <a class="{{ 'active' if active=='settings' }}" href="{{ url_for('profile') }}">{{ icon('settings') }} Settings</a>
+    <a href="{{ url_for('report_emergency') }}">{{ icon('file') }} Report Emergency</a>
   {% else %}
     <a href="{{ url_for('home') }}">{{ icon('home') }} Home</a>
     <a href="{{ url_for('disaster_map') }}">{{ icon('map') }} Disaster Map</a>
-    <a class="{{ 'active' if active=='report' }}" href="{{ url_for('report_emergency') }}">{{ icon('file') }} Report Emergency</a>
-    <a href="{{ url_for('volunteer') }}">{{ icon('users') }} Volunteer</a>
-    <a href="{{ url_for('notifications') }}">{{ icon('bell') }} Alerts</a>
+    <a class="{{ 'active' if active=='report' else '' }}" href="{{ url_for('report_emergency') }}">{{ icon('file') }} Report Emergency</a>
+    <a href="{{ url_for('volunteer', tab='available') }}">{{ icon('users') }} Available Missions</a>
+    <a href="{{ url_for('volunteer', tab='mine') }}">{{ icon('file') }} My Missions</a>
+    <a href="{{ url_for('notifications') }}">{{ icon('bell') }} Notifications</a>
+    <a href="{{ url_for('profile') }}">{{ icon('settings') }} Profile
+    </a>
     <a href="{{ url_for('about') }}">{{ icon('info') }} About Us</a>
   {% endif %}
+
   <div class="sidebar-foot">
     <a href="{{ url_for('logout') }}">{{ icon('logout') }} Logout</a>
   </div>
 </aside>
 {% endmacro %}
+

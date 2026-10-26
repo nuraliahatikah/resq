@@ -1,0 +1,414 @@
+{% extends "dashboard_layout.html" %}
+
+{% block title %}Report Emergency | RESQ{% endblock %}
+
+{% block content %}
+
+<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+  <div class="card" style="padding:6px 12px">
+    NGO Malaysia
+  </div>
+</div>
+
+<h1 style="font-size:22px;margin:0">
+  Report Emergency
+</h1>
+
+<p style="color:#64748B;margin:6px 0 20px">
+  Please provide accurate information
+</p>
+
+<div class="two-col">
+
+  <!-- REPORT FORM -->
+  <form
+    class="card"
+    style="padding:20px"
+    method="post"
+    enctype="multipart/form-data"
+  >
+
+    <div class="two-col">
+
+      <!-- FULL NAME -->
+      <label class="field">
+        Full Name
+
+        <input
+          name="full_name"
+          placeholder="Enter your name"
+          value="{{ form.full_name }}"
+          required
+        />
+      </label>
+
+
+      <!-- PHONE -->
+      <label class="field">
+        Phone Number
+
+        <input
+          name="phone"
+          placeholder="Enter your phone number"
+          value="{{ form.phone }}"
+          required
+        />
+      </label>
+
+
+      <!-- LOCATION -->
+      <label class="field">
+
+        Location
+
+        <input
+          name="location"
+          id="location"
+          placeholder="Enter location, e.g. Ipoh, Perak"
+          value="{{ form.location }}"
+          required
+        />
+
+        <small
+          id="location-status"
+          style="color:#64748B"
+        >
+          Enter a location in Malaysia
+        </small>
+
+      </label>
+
+
+      <!-- DISASTER TYPE -->
+      <label class="field">
+
+        Disaster Type
+
+        <select name="disaster_type">
+
+          {% for type in ['Flood','Flash Flood','Landslide','Storm','Other'] %}
+
+            <option
+              value="{{ type }}"
+              {% if form.disaster_type == type %}selected{% endif %}
+            >
+              {{ type }}
+            </option>
+
+          {% endfor %}
+
+        </select>
+
+      </label>
+
+    </div>
+
+
+    <div style="height:14px"></div>
+
+
+    <!-- DESCRIPTION -->
+    <label class="field">
+
+      Description
+
+      <textarea
+        name="description"
+        rows="4"
+        placeholder="Describe the incident"
+        required
+      >{{ form.description }}</textarea>
+
+    </label>
+
+
+    <div style="height:14px"></div>
+
+
+    <!-- PHOTO -->
+    <label class="field">
+
+      Upload Photo
+
+      <input
+        type="file"
+        name="photo"
+        accept="image/jpeg,image/png,image/webp"
+      />
+
+    </label>
+
+
+    <!-- VIDEO -->
+    <label class="field">
+
+      Upload Video
+
+      <input
+        type="file"
+        name="video"
+        accept="video/mp4,video/quicktime,video/x-msvideo,video/webm"
+      />
+
+    </label>
+
+
+    <!-- COORDINATES -->
+    <input
+      type="hidden"
+      id="latitude"
+      name="latitude"
+      value="{{ form.latitude }}"
+    />
+
+    <input
+      type="hidden"
+      id="longitude"
+      name="longitude"
+      value="{{ form.longitude }}"
+    />
+
+
+    <!-- ERROR -->
+    {% if error %}
+
+      <p style="color:#DC2626">
+        {{ error }}
+      </p>
+
+    {% endif %}
+
+
+    <!-- SUBMIT -->
+    <button
+      class="btn"
+      style="margin-top:16px"
+      type="submit"
+    >
+      Submit Report
+    </button>
+
+  </form>
+
+
+  <!-- MAP -->
+  <div class="card" style="padding:12px">
+
+    <div
+      id="report-map"
+      style="height:340px;border-radius:12px;overflow:hidden"
+    ></div>
+
+
+    <p style="display:flex;gap:24px;padding:8px">
+
+      <span>
+        Latitude:
+        <b id="lat-label">
+          {{ '%.4f'|format(form.latitude) }}° N
+        </b>
+      </span>
+
+      <span>
+        Longitude:
+        <b id="lng-label">
+          {{ '%.4f'|format(form.longitude) }}° E
+        </b>
+      </span>
+
+    </p>
+
+  </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+
+  // ==================================================
+  // LOCATION DETECTION
+  // ==================================================
+
+  const locationInput =
+    document.getElementById("location");
+
+  const locationStatus =
+    document.getElementById("location-status");
+
+
+  async function detectLocation() {
+
+    const location =
+      locationInput.value.trim();
+
+
+    if (!location) {
+
+      locationStatus.textContent =
+        "Enter a location in Malaysia";
+
+      return;
+    }
+
+
+    locationStatus.textContent =
+      "Detecting location...";
+
+
+    try {
+
+      const response = await fetch(
+        "https://nominatim.openstreetmap.org/search?" +
+        new URLSearchParams({
+
+          q: location + ", Malaysia",
+
+          format: "json",
+
+          limit: "1",
+
+          countrycodes: "my"
+
+        })
+      );
+
+
+      if (!response.ok) {
+
+        throw new Error(
+          "Geocoding request failed"
+        );
+
+      }
+
+
+      const results =
+        await response.json();
+
+
+      if (!results.length) {
+
+        locationStatus.textContent =
+          "Location not found. Try a more specific location.";
+
+        return;
+      }
+
+
+      const lat =
+        parseFloat(results[0].lat);
+
+      const lng =
+        parseFloat(results[0].lon);
+
+
+      document.getElementById("latitude").value =
+        lat.toFixed(6);
+
+      document.getElementById("longitude").value =
+        lng.toFixed(6);
+
+
+      document.getElementById("lat-label").textContent =
+        lat.toFixed(4) + "° N";
+
+
+      document.getElementById("lng-label").textContent =
+        lng.toFixed(4) + "° E";
+
+
+      locationStatus.textContent =
+        "✓ Location detected successfully";
+
+
+      console.log(
+        "Detected:",
+        location,
+        lat,
+        lng
+      );
+
+    } catch (error) {
+
+      console.error(error);
+
+      locationStatus.textContent =
+        "Unable to detect location. Please try again.";
+
+    }
+
+  }
+
+
+  // Detect when user leaves the location field
+  locationInput.addEventListener(
+    "blur",
+    detectLocation
+  );
+
+
+  // Detect when location is changed
+  locationInput.addEventListener(
+    "change",
+    detectLocation
+  );
+
+
+  // ==================================================
+  // REPORT MAP
+  // ==================================================
+
+  createResqMap("report-map", {
+
+    center: {{ center|tojson }},
+
+    zoom: 7,
+
+    predictions:
+      {{ predictions|tojson }},
+
+    places:
+      {{ places|tojson }},
+
+    showNgos: false,
+
+    showShelters: false,
+
+    marker: [
+      {{ form.latitude }},
+      {{ form.longitude }}
+    ],
+
+
+    onClick(lat, lng) {
+
+      document.getElementById("latitude").value =
+        lat.toFixed(6);
+
+
+      document.getElementById("longitude").value =
+        lng.toFixed(6);
+
+
+      document.getElementById("lat-label").textContent =
+        lat.toFixed(4) + "° N";
+
+
+      document.getElementById("lng-label").textContent =
+        lng.toFixed(4) + "° E";
+
+
+      document.getElementById("location-status").textContent =
+        "✓ Location selected from map";
+
+    }
+
+  });
+
+</script>
+
+{% endblock %}

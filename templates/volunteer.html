@@ -495,8 +495,9 @@
 
   {% for mission in missions %}
   <div class="mission-card">
-
+{% if role == 'volunteer' and tab == 'mine' %}
     <div class="mission-actions">
+      
       <a
         class="btn btn-green"
         href="{{ url_for('mission_pdf', mission_id=mission.id) }}"
@@ -515,6 +516,7 @@
         Print / View PDF
       </a>
     </div>
+    {% endif %}
 
     <h2>{{ mission.title }}</h2>
 

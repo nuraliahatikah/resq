@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "macros.html" import public_nav with context %}
+
+{% block body %}
+  {% if not session.get('user_id') %}
+    {{ public_nav(current|default('')) }}
+  {% endif %}
+
+  {% block content %}{% endblock %}
+{% endblock %}
