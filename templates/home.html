@@ -1,4 +1,4 @@
-{% extends "public.html" %}
+﻿{% extends "public.html" %}
 {% set current = 'home' %}
 {% block content %}
 <div class="page">
@@ -8,7 +8,7 @@
       <p>Real-time prediction. Smarter decisions.<br>Stronger communities.</p>
       <a class="btn" href="{{ url_for('disaster_map') }}">Get Started</a>
     </div>
-    <img src="https://images.unsplash.com/photo-1574482620811-1aa16ffe3c82?auto=format&fit=crop&w=1600&q=80" alt="Emergency responders assisting communities during flooding in Malaysia" />
+    <img src="{{ url_for('static', filename='resq-flood-response.png') }}" alt="Emergency responders assisting communities during flooding in Malaysia" />
   </section>
 
   <h2 style="font-size:20px;margin:8px 0 16px">Live Flood Risk Map</h2>
@@ -76,3 +76,4 @@
   });
 </script>
 {% endblock %}
+
