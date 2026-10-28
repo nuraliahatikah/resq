@@ -624,6 +624,8 @@ def volunteer():
                     ).strip()
                     title = (request.form.get("title") or "").strip()
                     location = (request.form.get("location") or "").strip()
+                    latitude = request.form.get("latitude", type=float)
+                    longitude = request.form.get("longitude", type=float)
                     task = (request.form.get("task") or "").strip()
                     mission_date = (request.form.get("mission_date") or "").strip()
 
@@ -641,6 +643,8 @@ def volunteer():
                         mission = Mission(
                         title=title,
                         location=location,
+                        latitude=latitude,
+                        longitude=longitude,
                         task=task,
                         mission_date=mission_date,
                         capacity=capacity,
@@ -681,6 +685,8 @@ def volunteer():
                             )
                             mission.title = title
                             mission.location = location
+                            mission.latitude = latitude
+                            mission.longitude = longitude
                             mission.task = task
                             mission.mission_date = mission_date
                             mission.organization = organization
