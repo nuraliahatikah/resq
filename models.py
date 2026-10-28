@@ -45,6 +45,12 @@ class User(Base):
         default=""
     )
 
+    address: Mapped[str] = mapped_column(
+        String(255),
+        default="",
+        nullable=False
+    )
+
     organization: Mapped[str] = mapped_column(
         String(255),
         default=""
@@ -207,6 +213,17 @@ class Mission(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
+    latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+        default=None
+    )
+
+    longitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True,
+        default=None
+    )
     task: Mapped[str] = mapped_column(Text, nullable=False)
     mission_date: Mapped[str] = mapped_column(String(50), nullable=False)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)

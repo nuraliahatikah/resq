@@ -63,9 +63,22 @@
                 >
             </label>
 
+            <label class="field" id="addressField">
+            Home Address
+            <input
+                type="text"
+                name="address"
+                id="address"
+                placeholder="e.g. Ipoh, Perak"
+            >
+            <small style="color:#64748B">
+                Volunteers must provide an address to find nearby missions.
+            </small>
+        </label>
+
             <label class="field">
                 Account Type
-                <select name="role" id="role" onchange="toggleOrganization()">
+               <select name="role" id="role" onchange="toggleOrganization(); toggleAddress()">
                     <option value="public">Public</option>
                     <option value="volunteer">Public Volunteer</option>
                     <option value="ngo">NGO Coordinator</option>
@@ -141,15 +154,39 @@ function toggleOrganization() {
     const role = document.getElementById("role").value;
     const organizationField =
         document.getElementById("organizationField");
+    const organizationInput =
+        document.getElementById("organization");
 
     if (role === "ngo") {
         organizationField.style.display = "block";
+        organizationInput.required = true;
     } else {
         organizationField.style.display = "none";
+        organizationInput.required = false;
+        organizationInput.value = "";
     }
 }
 
-toggleOrganization();
+function toggleAddress() {
+    const role = document.getElementById("role").value;
+    const addressField = document.getElementById("addressField");
+    const addressInput = document.getElementById("address");
+
+    if (role === "volunteer") {
+        addressField.style.display = "block";
+        addressInput.required = true;
+    } else {
+        addressField.style.display = "block";
+        addressInput.required = false;
+    }
+}
+
+toggleAddress();
+
+document.addEventListener("DOMContentLoaded", function () {
+    toggleOrganization();
+    toggleAddress();
+});
 </script>
 
 {% endblock %}

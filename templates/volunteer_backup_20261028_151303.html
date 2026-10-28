@@ -1,0 +1,735 @@
+
+{% extends "public.html" %}
+{% set current = 'volunteer' %}
+
+{% block title %}Volunteer Opportunities | RESQ{% endblock %}
+
+{% block content %}
+<div class="page" style="padding-top:32px">
+
+  <h1 style="font-size:24px;margin:0">
+    {% if role == 'ngo' %}
+      Manage Missions
+    {% else %}
+      Volunteer Opportunities
+    {% endif %}
+  </h1>
+
+  <p style="color:#64748B;margin-top:8px">
+    {% if role == 'ngo' %}
+      Create and manage missions, coordinate volunteers, and track applications.
+    {% else %}
+      Explore missions and join disaster-relief activities.
+    {% endif %}
+  </p>
+
+  <style>
+    .mission-create {
+      margin: 28px 0;
+      overflow: hidden;
+      border: 1px solid #DCEBE3;
+      border-radius: 22px;
+      background: #FFFFFF;
+      box-shadow: 0 14px 40px rgba(20, 83, 45, .07);
+    }
+
+    .mission-banner {
+      position: relative;
+      overflow: hidden;
+      padding: 30px;
+      color: white;
+      background: linear-gradient(120deg, #064E3B, #059669);
+    }
+
+    .mission-banner::after {
+      content: "✚";
+      position: absolute;
+      right: 28px;
+      top: -28px;
+      font-size: 150px;
+      font-weight: 800;
+      opacity: .09;
+      pointer-events: none;
+    }
+
+    .mission-banner h2 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -.5px;
+    }
+
+    .mission-banner p {
+      margin: 0;
+      max-width: 460px;
+      color: #D1FAE5;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .mission-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255,255,255,.24);
+      border-radius: 30px;
+      background: rgba(255,255,255,.12);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .mission-form-body {
+      padding: 28px;
+    }
+
+    .mission-section-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 20px;
+      color: #12372A;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .mission-section-icon {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      place-items: center;
+      border-radius: 12px;
+      color: #047857;
+      background: #D1FAE5;
+      font-size: 19px;
+    }
+
+    .mission-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .mission-field {
+      min-width: 0;
+      margin-bottom: 19px;
+    }
+
+    .mission-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .mission-field label {
+      display: block;
+      margin-bottom: 8px;
+      color: #253D32;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .mission-field .required {
+      color: #DC2626;
+    }
+
+    .mission-field input,
+    .mission-field textarea {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      min-height: 47px;
+      padding: 12px 14px;
+      border: 1px solid #D9E5DE;
+      border-radius: 11px;
+      outline: none;
+      background: #FAFCFB;
+      color: #163528;
+      font: inherit;
+      font-size: 14px;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+
+    .mission-field textarea {
+      min-height: 115px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .mission-field input:focus,
+    .mission-field textarea:focus {
+      border-color: #059669;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 4px rgba(5, 150, 105, .11);
+    }
+
+    .mission-field input::placeholder,
+    .mission-field textarea::placeholder {
+      color: #94A3A0;
+    }
+
+    .mission-hint {
+      display: block;
+      margin-top: 7px;
+      color: #718278;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .mission-form-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-top: 22px;
+      margin-top: 4px;
+      border-top: 1px solid #E8F0EB;
+    }
+
+    .mission-footer-note {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #64756B;
+      font-size: 12px;
+    }
+
+    .mission-submit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(120deg, #047857, #059669);
+      color: white;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 7px 16px rgba(5, 150, 105, .20);
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .mission-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(5, 150, 105, .27);
+    }
+
+    .mission-submit:focus-visible {
+      outline: 3px solid #6EE7B7;
+      outline-offset: 3px;
+    }
+
+    .mission-card {
+      padding: 22px;
+      margin: 20px 0;
+      border: 1px solid #E2E8F0;
+      border-radius: 18px;
+      background: #FFFFFF;
+      box-shadow: 0 8px 25px rgba(15, 23, 42, .04);
+    }
+
+    .mission-card h2 {
+      margin-top: 18px;
+      font-size: 20px;
+    }
+
+    .mission-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .mission-card details {
+      padding: 14px 0;
+      border-top: 1px solid #E8F0EB;
+    }
+
+    .mission-card summary {
+      cursor: pointer;
+      color: #14532D;
+      font-weight: 700;
+    }
+
+    .mission-edit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .mission-edit-field {
+      min-width: 0;
+      margin-bottom: 8px;
+    }
+
+    .mission-edit-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .mission-edit-field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .mission-edit-field input,
+    .mission-edit-field textarea {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #D9E5DE;
+      border-radius: 9px;
+      background: #FAFCFB;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .mission-edit-field textarea {
+      resize: vertical;
+    }
+
+    .mission-delete {
+      background: #DC2626 !important;
+      color: #FFFFFF !important;
+    }
+
+    @media (max-width: 600px) {
+      .mission-banner,
+      .mission-form-body {
+        padding: 21px;
+      }
+
+      .mission-banner h2 {
+        font-size: 22px;
+      }
+
+      .mission-grid,
+      .mission-edit-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+
+      .mission-field.full,
+      .mission-edit-field.full {
+        grid-column: auto;
+      }
+
+      .mission-form-footer {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .mission-submit {
+        width: 100%;
+      }
+
+      .mission-actions > a {
+        flex: 1 1 130px;
+        text-align: center;
+      }
+    }
+  </style>
+
+  {% if role == 'ngo' %}
+  <div class="mission-create">
+
+    <div class="mission-banner">
+      <div class="mission-tag">
+        <span>✦</span> NGO MISSION MANAGEMENT
+      </div>
+
+      <h2>Create a New Mission</h2>
+
+      <p>
+        Bring people together to make a difference.
+        Organize your relief activities and connect with volunteers
+        who are ready to help communities in need.
+      </p>
+    </div>
+
+    <div class="mission-form-body">
+      <form method="POST">
+        <input type="hidden" name="action" value="create">
+
+        <h3 class="mission-section-title">
+          <span class="mission-section-icon">📋</span>
+          Mission Information
+        </h3>
+
+        <div class="mission-grid">
+
+          <div class="mission-field full">
+            <label for="mission-title">
+              Mission Title <span class="required">*</span>
+            </label>
+            <input
+              id="mission-title"
+              type="text"
+              name="title"
+              placeholder="e.g. Flood Relief & Community Support"
+              maxlength="255"
+              required
+            >
+            <span class="mission-hint">
+              Choose a clear title so volunteers understand the mission.
+            </span>
+          </div>
+
+          <div class="mission-field full">
+            <label for="mission-organization">
+              Organized by <span class="required">*</span>
+            </label>
+            <input
+              id="mission-organization"
+              type="text"
+              name="organization"
+              placeholder="e.g. Malaysian Relief Agency"
+              maxlength="150"
+              required
+            >
+            <span class="mission-hint">
+              This organizer name will be displayed on the volunteer
+              opportunities page.
+            </span>
+          </div>
+
+          <div class="mission-field">
+            <label for="mission-location">
+              📍 Mission Location <span class="required">*</span>
+            </label>
+            <input
+              id="mission-location"
+              type="text"
+              name="location"
+              placeholder="e.g. Kuala Krai, Kelantan"
+              maxlength="255"
+              required
+            >
+          </div>
+
+          <div class="mission-field">
+            <label for="mission-date">
+              📅 Mission Date <span class="required">*</span>
+            </label>
+            <input
+              id="mission-date"
+              type="date"
+              name="mission_date"
+              required
+            >
+          </div>
+
+          <div class="mission-field full">
+            <label for="mission-task">
+              Mission Description & Responsibilities
+              <span class="required">*</span>
+            </label>
+            <textarea
+              id="mission-task"
+              name="task"
+              rows="4"
+              placeholder="Describe the activities, responsibilities, and support needed from volunteers..."
+              required
+            ></textarea>
+            <span class="mission-hint">
+              Include details such as packing supplies, distributing food,
+              cleaning affected areas, or helping displaced families.
+            </span>
+          </div>
+
+          <div class="mission-field">
+            <label for="mission-capacity">
+              👥 Volunteer Capacity <span class="required">*</span>
+            </label>
+            <input
+              id="mission-capacity"
+              type="number"
+              name="capacity"
+              min="1"
+              max="10000"
+              value="10"
+              required
+            >
+            <span class="mission-hint">
+              Maximum number of volunteers for this mission.
+            </span>
+          </div>
+
+        </div>
+
+        <div class="mission-form-footer">
+          <div class="mission-footer-note">
+            <span style="font-size:20px">🛡️</span>
+            <span>Check your details before publishing the mission.</span>
+          </div>
+
+          <button class="mission-submit" type="submit">
+            <span>＋</span>
+            Create Mission
+            <span>→</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if role == 'volunteer' %}
+  <div class="tabs" style="max-width:360px">
+    <a class="{{ 'on' if tab == 'available' else '' }}"
+       href="{{ url_for('volunteer', tab='available') }}">
+      Available Missions
+    </a>
+    <a class="{{ 'on' if tab == 'mine' else '' }}"
+       href="{{ url_for('volunteer', tab='mine') }}">
+      My Missions
+    </a>
+  </div>
+  {% endif %}
+
+  {% for mission in missions %}
+  <div class="mission-card">
+{% if role == 'volunteer' and tab == 'mine' %}
+    <div class="mission-actions">
+      
+      <a
+        class="btn btn-green"
+        href="{{ url_for('mission_pdf', mission_id=mission.id) }}"
+        target="_blank"
+        rel="noopener"
+      >
+        Download PDF
+      </a>
+
+      <a
+        class="btn"
+        href="{{ url_for('mission_pdf', mission_id=mission.id) }}"
+        target="_blank"
+        rel="noopener"
+      >
+        Print / View PDF
+      </a>
+    </div>
+    {% endif %}
+
+    <h2>{{ mission.title }}</h2>
+
+    <p><strong>Location:</strong> {{ mission.location }}</p>
+    <p><strong>Task:</strong> {{ mission.task }}</p>
+    <p><strong>Date:</strong> {{ mission.date }}</p>
+    <p>
+      <strong>Organized by:</strong>
+      {{ mission.organization or 'NGO Malaysia' }}
+    </p>
+    <p>
+    Approved Volunteers: {{ mission.filled }} / {{ mission.capacity }}
+  </p>
+
+  <p>
+      Remaining Slots: {{ [mission.capacity - mission.filled, 0] | max }}
+  </p>
+
+    {% if role == 'ngo' %}
+
+      <details>
+        <summary>
+          View Applicants ({{ mission.applicants|length }})
+        </summary>
+
+        {% if mission.applicants %}
+        <div style="overflow-x:auto;margin-top:12px">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for applicant in mission.applicants %}
+              <tr>
+    <td>{{ applicant.name }}</td>
+    <td>{{ applicant.email }}</td>
+    <td>{{ applicant.phone or '-' }}</td>
+    <td>{{ applicant.status }}</td>
+    <td>
+        {% if applicant.status in ['Applied', 'Pending'] %}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <form method="POST">
+                    <input type="hidden" name="action"
+                           value="approve_application">
+                    <input type="hidden" name="application_id"
+                           value="{{ applicant.id }}">
+                    <button class="btn btn-green" type="submit">
+                        Approve
+                    </button>
+                </form>
+
+                <form method="POST">
+                    <input type="hidden" name="action"
+                           value="reject_application">
+                    <input type="hidden" name="application_id"
+                           value="{{ applicant.id }}">
+                    <button class="btn mission-delete" type="submit">
+                        Reject
+                    </button>
+                </form>
+            </div>
+        {% else %}
+            —
+        {% endif %}
+    </td>
+</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <p style="color:#64748B">No volunteers have applied yet.</p>
+        {% endif %}
+      </details>
+
+      <details>
+        <summary>Edit Mission</summary>
+
+        <form method="POST">
+          <input type="hidden" name="action" value="edit">
+          <input type="hidden" name="mission_id"
+                 value="{{ mission.id }}">
+
+          <div class="mission-edit-grid">
+
+            <div class="mission-edit-field full">
+              <label for="edit-title-{{ mission.id }}">Mission Title</label>
+              <input
+                id="edit-title-{{ mission.id }}"
+                type="text"
+                name="title"
+                value="{{ mission.title }}"
+                maxlength="255"
+                required
+              >
+            </div>
+
+            <div class="mission-edit-field full">
+              <label for="edit-organization-{{ mission.id }}">Organized by</label>
+              <input
+                id="edit-organization-{{ mission.id }}"
+                type="text"
+                name="organization"
+                value="{{ mission.organization or '' }}"
+                maxlength="150"
+                required
+              >
+            </div>
+
+            <div class="mission-edit-field">
+              <label for="edit-location-{{ mission.id }}">Location</label>
+              <input
+                id="edit-location-{{ mission.id }}"
+                type="text"
+                name="location"
+                value="{{ mission.location }}"
+                required
+              >
+            </div>
+
+            <div class="mission-edit-field">
+              <label for="edit-date-{{ mission.id }}">Mission Date</label>
+              <input
+                id="edit-date-{{ mission.id }}"
+                type="date"
+                name="mission_date"
+                value="{{ mission.date }}"
+                required
+              >
+            </div>
+
+            <div class="mission-edit-field">
+              <label for="edit-capacity-{{ mission.id }}">Volunteer Capacity</label>
+              <input
+                id="edit-capacity-{{ mission.id }}"
+                type="number"
+                name="capacity"
+                min="1"
+                max="10000"
+                value="{{ mission.capacity }}"
+                required
+              >
+            </div>
+
+            <div class="mission-edit-field full">
+              <label for="edit-task-{{ mission.id }}">Task Description</label>
+              <textarea
+                id="edit-task-{{ mission.id }}"
+                name="task"
+                rows="4"
+                required
+              >{{ mission.task }}</textarea>
+            </div>
+
+          </div>
+
+          <button class="btn btn-green" type="submit">
+            Save Changes
+          </button>
+        </form>
+      </details>
+
+      <form
+        method="POST"
+        onsubmit="return confirm('Are you sure you want to delete this mission? All applications for it will also be deleted.');"
+      >
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="mission_id"
+               value="{{ mission.id }}">
+
+        <button class="btn mission-delete" type="submit">
+          Delete Mission
+        </button>
+      </form>
+
+    {% elif role == 'volunteer' %}
+
+      <form method="POST">
+        <input type="hidden" name="action" value="apply">
+        <input type="hidden" name="mission_id"
+               value="{{ mission.id }}">
+        <input type="hidden" name="tab" value="{{ tab }}">
+
+        {% if mission.id in applied %}
+          <button class="btn btn-green" type="button" disabled>
+            Applied
+          </button>
+        {% elif mission.filled >= mission.capacity %}
+          <button class="btn" type="button" disabled>
+            Full
+          </button>
+        {% else %}
+          <button class="btn btn-green" type="submit">
+            Apply for Mission
+          </button>
+        {% endif %}
+      </form>
+
+    {% endif %}
+
+  </div>
+  {% else %}
+    <div class="card" style="padding:24px;text-align:center">
+      No missions found.
+    </div>
+  {% endfor %}
+
+</div>
+{% endblock %}
+```

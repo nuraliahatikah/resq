@@ -113,6 +113,7 @@ def register():
         full_name = (request.form.get("full_name") or "").strip()
         email = (request.form.get("email") or "").strip().lower()
         phone = (request.form.get("phone") or "").strip()
+        address = (request.form.get("address") or "").strip()
         organization = (request.form.get("organization") or "").strip()
         role = (request.form.get("role") or "volunteer").strip()
         password = request.form.get("password") or ""
@@ -120,7 +121,10 @@ def register():
 
         # Basic validation
         if not full_name or not email or not phone or not password:
-            error = "Please fill in all required fields."
+             error = "Please fill in all required fields."
+
+        elif role == "volunteer" and not address:
+             error = "Please enter your address so we can find nearby volunteer missions."
 
         elif "@" not in email:
             error = "Please enter a valid email address."
@@ -167,6 +171,7 @@ def register():
                     role=role,
                     full_name=full_name,
                     phone=phone,
+                    address=address,
                     organization=organization,
                     role_label=role_label,
                     created_at=datetime.now(),
