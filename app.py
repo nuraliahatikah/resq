@@ -18,6 +18,7 @@ from reportlab.platypus import (
 )
 
 from datetime import datetime
+import math
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import requests
@@ -516,7 +517,34 @@ def geocode_location(location):
         app.logger.exception("Invalid geocoding response")
         return None, None
 
+@app.route("/api/geocode-location", methods=["POST"])
+def api_geocode_location():
+    data = request.get_json(silent=True) or {}
+    location = (data.get("location") or "").strip()
 
+    if len(location) < 3:
+        return jsonify({
+            "success": False,
+            "message": "Please enter a more specific location."
+        }), 400
+
+    latitude, longitude = geocode_location(location)
+
+    if latitude is None or longitude is None:
+        return jsonify({
+            "success": False,
+            "message": (
+                "Location not found. Try adding the town, "
+                "state, or Malaysia."
+            )
+        }), 404
+
+    return jsonify({
+        "success": True,
+        "latitude": latitude,
+        "longitude": longitude,
+        "attribution": "© OpenStreetMap contributors"
+    })
 
 @app.route("/volunteer", methods=["GET", "POST"])
 def volunteer():
@@ -823,27 +851,50 @@ def volunteer():
         )
 
         applicants_by_mission = {}
-        for application, user in applications:
-            applicants_by_mission.setdefault(application.mission_id, []).append({
-            "id": application.id,
-            "name": user.full_name,
-            "email": user.email,
-            "phone": user.phone,
-            "organization": user.organization,
-            "status": application.status,
-            "applied_at": application.applied_at,
-        })
 
-            applied_ids = {
+        for application, applicant_user in applications:
+            applicants_by_mission.setdefault(
+                application.mission_id, []
+            ).append({
+                "id": application.id,
+                "name": applicant_user.full_name,
+                "email": applicant_user.email,
+                "phone": applicant_user.phone,
+                "organization": applicant_user.organization,
+                "status": application.status,
+                "applied_at": application.applied_at,
+            })
+
+        applied_ids = {
             application.mission_id
-            for application, user in applications
-            if user.id == user_id
+            for application, applicant_user in applications
+            if applicant_user.id == user_id
             and application.status == "Approved"
         }
 
+        # Browser coordinates are supplied after the volunteer
+        # grants location permission.
+        volunteer_lat = request.args.get("lat", type=float)
+        volunteer_lon = request.args.get("lon", type=float)
+
+        if (
+            volunteer_lat is not None
+            and volunteer_lon is not None
+            and -90 <= volunteer_lat <= 90
+            and -180 <= volunteer_lon <= 180
+        ):
+            location_available = True
+        else:
+            volunteer_lat = None
+            volunteer_lon = None
+            location_available = False
+
         missions = []
+
         for mission in db_missions:
-            applicant_list = applicants_by_mission.get(mission.id, [])
+            applicant_list = applicants_by_mission.get(
+                mission.id, []
+            )
 
             filled = sum(
                 1 for applicant in applicant_list
@@ -854,10 +905,44 @@ def volunteer():
                 if mission.id not in applied_ids:
                     continue
 
+            distance_km = None
+
+            if (
+                location_available
+                and mission.latitude is not None
+                and mission.longitude is not None
+                and -90 <= mission.latitude <= 90
+                and -180 <= mission.longitude <= 180
+            ):
+                lat1 = math.radians(volunteer_lat)
+                lon1 = math.radians(volunteer_lon)
+                lat2 = math.radians(mission.latitude)
+                lon2 = math.radians(mission.longitude)
+
+                delta_lat = lat2 - lat1
+                delta_lon = lon2 - lon1
+
+                haversine_a = (
+                    math.sin(delta_lat / 2) ** 2
+                    + math.cos(lat1)
+                    * math.cos(lat2)
+                    * math.sin(delta_lon / 2) ** 2
+                )
+
+                haversine_a = min(1.0, max(0.0, haversine_a))
+
+                distance_km = (
+                    6371
+                    * 2
+                    * math.asin(math.sqrt(haversine_a))
+                )
+
             missions.append({
                 "id": mission.id,
                 "title": mission.title,
                 "location": mission.location,
+                "latitude": mission.latitude,
+                "longitude": mission.longitude,
                 "task": mission.task,
                 "date": mission.mission_date,
                 "capacity": mission.capacity,
@@ -865,32 +950,26 @@ def volunteer():
                 "status": mission.status,
                 "filled": filled,
                 "applicants": applicant_list,
+                "distance_km": (
+                    round(distance_km, 1)
+                    if distance_km is not None
+                    else None
+                ),
             })
 
-        missions = []
-        for mission in db_missions:
-            applicant_list = applicants_by_mission.get(mission.id, [])
-            filled = sum(
-            1 for applicant in applicant_list
-            if applicant["status"] == "Approved"
-        )
-
-            if role == "volunteer" and tab == "mine":
-                if mission.id not in applied_ids:
-                    continue
-
-            missions.append({
-                "id": mission.id,
-                "title": mission.title,
-                "location": mission.location,
-                "task": mission.task,
-                "date": mission.mission_date,
-                "capacity": mission.capacity,
-                "organization": mission.organization,
-                "status": mission.status,
-                "filled": filled,
-                "applicants": applicant_list,
-            })
+        # Missions with known distances appear first, nearest first.
+        # Missions without coordinates remain visible afterward.
+        if role == "volunteer" and location_available:
+            missions.sort(
+                key=lambda item: (
+                    item["distance_km"] is None,
+                    (
+                        item["distance_km"]
+                        if item["distance_km"] is not None
+                        else float("inf")
+                    ),
+                )
+            )
 
     return render_template(
         "volunteer.html",
