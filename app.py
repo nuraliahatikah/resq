@@ -1208,19 +1208,42 @@ def dashboard():
     if session.get("role") != "ngo":
         return redirect(url_for("volunteer"))
 
+    # Actual emergency reports from PostgreSQL.
     reports = store.get_database_reports()
 
+    # Actual Random Forest prediction results.
     predictions = get_predictions()
+
     high_risk_count = sum(
         1 for prediction in predictions
-        if prediction["risk"] == "High"
+        if prediction.get("risk") == "High"
     )
 
+    # Actual resource requests, registered volunteers,
+    # and inventory records from PostgreSQL.
     with SessionLocal() as db:
         request_count = db.query(ResourceRequest).count()
-        volunteer_count = db.query(User).filter(
-    User.role == "volunteer"
-).count()
+
+        volunteer_count = (
+            db.query(User)
+            .filter(User.role == "volunteer")
+            .count()
+        )
+
+        inventory_rows = (
+            db.query(InventoryItem)
+            .order_by(InventoryItem.item)
+            .all()
+        )
+
+        resources = [
+            {
+                "name": item.item,
+                "value": item.available,
+                "color": "#1769E8",
+            }
+            for item in inventory_rows
+        ]
 
     return render_template(
         "dashboard.html",
@@ -1229,9 +1252,9 @@ def dashboard():
         request_count=request_count,
         volunteer_count=volunteer_count,
         high_risk_count=high_risk_count,
-        trend=FLOOD_TREND,
+        trend=predictions,
         by_state=store.get_reports_by_state(),
-        resources=RESOURCE_DISTRIBUTION,
+        resources=resources,
         active="dashboard",
         layout="ngo",
     )

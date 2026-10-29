@@ -1,0 +1,213 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Dashboard Overview | RESQ{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+  <h1 style="font-size:22px;margin:0">Dashboard Overview</h1>
+  <div class="card" style="padding:6px 12px">{{ profile.organization }}</div>
+</div>
+<section class="stat-row">
+<div class="card stat">
+    <div>
+        <b>{{ reports_count }}</b>
+        Total Reports
+        <br>
+        <span>Live from PostgreSQL</span>
+    </div>
+<div class="card stat">
+    <div>
+        <b>{{ volunteer_count }}</b>
+        Active Volunteers
+        <br>
+        <span>Registered volunteers</span>
+    </div>
+</div>
+
+<div class="card stat">
+  <div>
+    <b>{{ high_risk_count }}</b>
+    High Risk Areas
+    <br>
+    <span>From Random Forest predictions</span>
+  </div>
+</div>
+  <div class="card stat"><div><b>{{ request_count }}</b>Resource Requests<br><span>+5 today</span></div></div>
+</section>
+
+<section class="charts">
+  <div class="card" style="padding:16px">
+    <strong>Flood Prediction Trend</strong>
+    <div style="color:#64748B;font-size:11px">Next 7 Days</div>
+    <canvas id="trend" class="chart-box"></canvas>
+  </div>
+  <div class="card" style="padding:16px">
+    <strong>Reports by State</strong>
+    <canvas id="donut" class="chart-box"></canvas>
+  </div>
+  <div class="card" style="padding:16px">
+    <strong>Resource Distribution</strong>
+    <canvas id="bars" class="chart-box"></canvas>
+  </div>
+</section>
+<section style="margin-top:20px">
+  <div class="card" style="padding:20px">
+
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:16px;
+    ">
+      <div>
+        <strong style="font-size:18px">
+          Emergency Reports
+        </strong>
+
+        <div style="color:#64748B;font-size:12px;margin-top:4px">
+          Reports submitted by the public
+        </div>
+      </div>
+
+      <div style="
+        background:#EFF6FF;
+        padding:6px 12px;
+        border-radius:8px;
+        font-size:13px;
+      ">
+        {{ reports|length }} reports
+      </div>
+    </div>
+
+    {% if reports %}
+
+    <div style="overflow-x:auto">
+
+      <table style="
+        width:100%;
+        border-collapse:collapse;
+        font-size:13px;
+      ">
+
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid #E2E8F0">
+
+            <th style="padding:10px">ID</th>
+            <th style="padding:10px">Location</th>
+            <th style="padding:10px">Disaster Type</th>
+            <th style="padding:10px">Reporter</th>
+            <th style="padding:10px">Status</th>
+            <th style="padding:10px">Date</th>
+            <th style="padding:10px">Media</th>
+
+          </tr>
+        </thead>
+
+        <tbody>
+
+          {% for report in reports %}
+
+          <tr style="border-bottom:1px solid #F1F5F9">
+
+            <td style="padding:10px">
+              #{{ report.id }}
+            </td>
+
+            <td style="padding:10px">
+              <strong>{{ report.location }}</strong>
+            </td>
+
+            <td style="padding:10px">
+              {{ report.disaster_type }}
+            </td>
+
+            <td style="padding:10px">
+              {{ report.full_name }}
+            </td>
+
+            <td style="padding:10px">
+
+              <span style="
+                background:#FEF3C7;
+                color:#92400E;
+                padding:4px 8px;
+                border-radius:6px;
+                font-size:11px;
+              ">
+                {{ report.status }}
+              </span>
+
+            </td>
+
+            <td style="padding:10px">
+              {{ report.created_at.strftime("%d %b %Y %I:%M %p") }}
+            </td>
+
+            <td style="padding:10px">
+
+              {% if report.photo_path %}
+                <span style="margin-right:6px">
+                  📷 Photo
+                </span>
+              {% endif %}
+
+              {% if report.video_path %}
+                <span>
+                  🎥 Video
+                </span>
+              {% endif %}
+
+              {% if not report.photo_path and not report.video_path %}
+                <span style="color:#94A3B8">
+                  None
+                </span>
+              {% endif %}
+
+            </td>
+
+          </tr>
+
+          {% endfor %}
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    {% else %}
+
+    <div style="
+      text-align:center;
+      padding:40px;
+      color:#64748B;
+    ">
+      No emergency reports have been submitted yet.
+    </div>
+
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const trend = {{ trend|tojson }};
+  const byState = {{ by_state|tojson }};
+  const resources = {{ resources|tojson }};
+  new Chart(document.getElementById("trend"), {
+    type: "line",
+    data: { labels: trend.map(i => i.date), datasets: [{ data: trend.map(i => i.risk_index), borderColor: "#1769E8", tension: .35, fill: false }] },
+    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+  });
+  new Chart(document.getElementById("donut"), {
+    type: "doughnut",
+    data: { labels: byState.map(i => i.name), datasets: [{ data: byState.map(i => i.value), backgroundColor: byState.map(i => i.color) }] },
+    options: { plugins: { legend: { position: "right" } }, maintainAspectRatio: false, cutout: "62%" }
+  });
+  new Chart(document.getElementById("bars"), {
+    type: "bar",
+    data: { labels: resources.map(i => i.name), datasets: [{ data: resources.map(i => i.value), backgroundColor: resources.map(i => i.color) }] },
+    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+  });
+</script>
+{% endblock %}

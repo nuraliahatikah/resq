@@ -6,46 +6,63 @@
   <div class="card" style="padding:6px 12px">{{ profile.organization }}</div>
 </div>
 <section class="stat-row">
-<div class="card stat">
+  <div class="card stat">
     <div>
-        <b>{{ reports_count }}</b>
-        Total Reports
-        <br>
-        <span>Live from PostgreSQL</span>
+      <b>{{ reports_count }}</b>
+      Total Reports
+      <br>
+      <span>Live from PostgreSQL</span>
     </div>
-<div class="card stat">
-    <div>
-        <b>{{ volunteer_count }}</b>
-        Active Volunteers
-        <br>
-        <span>Registered volunteers</span>
-    </div>
-</div>
-
-<div class="card stat">
-  <div>
-    <b>{{ high_risk_count }}</b>
-    High Risk Areas
-    <br>
-    <span>From Random Forest predictions</span>
   </div>
-</div>
-  <div class="card stat"><div><b>{{ request_count }}</b>Resource Requests<br><span>+5 today</span></div></div>
+
+  <div class="card stat">
+    <div>
+      <b>{{ volunteer_count }}</b>
+      Active Volunteers
+      <br>
+      <span>Registered volunteers</span>
+    </div>
+  </div>
+
+  <div class="card stat">
+    <div>
+      <b>{{ high_risk_count }}</b>
+      High Risk Areas
+      <br>
+      <span>From Random Forest predictions</span>
+    </div>
+  </div>
+
+  <div class="card stat">
+    <div>
+      <b>{{ request_count }}</b>
+      Resource Requests
+      <br>
+      <span>Recorded in PostgreSQL</span>
+    </div>
+  </div>
 </section>
 
 <section class="charts">
-  <div class="card" style="padding:16px">
-    <strong>Flood Prediction Trend</strong>
-    <div style="color:#64748B;font-size:11px">Next 7 Days</div>
-    <canvas id="trend" class="chart-box"></canvas>
+  <div class="card chart-card">
+    <strong>Predicted Risk by District</strong>
+    <div class="chart-container">
+      <canvas id="trend"></canvas>
+    </div>
   </div>
-  <div class="card" style="padding:16px">
-    <strong>Reports by State</strong>
-    <canvas id="donut" class="chart-box"></canvas>
+
+  <div class="card chart-card">
+    <strong>Emergency Reports by State</strong>
+    <div class="chart-container">
+      <canvas id="donut"></canvas>
+    </div>
   </div>
-  <div class="card" style="padding:16px">
-    <strong>Resource Distribution</strong>
-    <canvas id="bars" class="chart-box"></canvas>
+
+  <div class="card chart-card">
+    <strong>Resource Inventory</strong>
+    <div class="chart-container">
+      <canvas id="bars"></canvas>
+    </div>
   </div>
 </section>
 <section style="margin-top:20px">
@@ -191,23 +208,112 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-  const trend = {{ trend|tojson }};
+  const predictions = {{ trend|tojson }};
   const byState = {{ by_state|tojson }};
   const resources = {{ resources|tojson }};
+
+  const riskColors = {
+    High: "#EF4444",
+    Medium: "#F59E0B",
+    Low: "#16A34A"
+  };
+
+  // 1. Random Forest prediction probability by district.
   new Chart(document.getElementById("trend"), {
-    type: "line",
-    data: { labels: trend.map(i => i.date), datasets: [{ data: trend.map(i => i.risk_index), borderColor: "#1769E8", tension: .35, fill: false }] },
-    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+    type: "bar",
+    data: {
+      labels: predictions.map(p => p.name || p.district || "Unknown"),
+      datasets: [{
+        label: "Risk Probability (%)",
+        data: predictions.map(p =>
+          Number(p.probability_percent ?? p.probability ?? 0)
+        ),
+        backgroundColor: predictions.map(p =>
+          riskColors[p.risk || p.predicted_risk] || "#1769E8"
+        ),
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: context => {
+              const prediction = predictions[context.dataIndex];
+              const risk = prediction.risk || prediction.predicted_risk || "Unknown";
+              return `${risk} risk: ${context.parsed.x.toFixed(2)}%`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 100,
+          title: {
+            display: true,
+            text: "Probability (%)"
+          }
+        },
+        y: {
+          ticks: {
+            autoSkip: false
+          }
+        }
+      }
+    }
   });
+
+  // 2. Actual emergency reports by state.
   new Chart(document.getElementById("donut"), {
     type: "doughnut",
-    data: { labels: byState.map(i => i.name), datasets: [{ data: byState.map(i => i.value), backgroundColor: byState.map(i => i.color) }] },
-    options: { plugins: { legend: { position: "right" } }, maintainAspectRatio: false, cutout: "62%" }
+    data: {
+      labels: byState.map(item => item.name),
+      datasets: [{
+        data: byState.map(item => Number(item.value || 0)),
+        backgroundColor: byState.map(item => item.color || "#1769E8")
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "62%",
+      plugins: {
+        legend: {
+          position: "bottom"
+        }
+      }
+    }
   });
+
+  // 3. Available inventory from PostgreSQL.
   new Chart(document.getElementById("bars"), {
     type: "bar",
-    data: { labels: resources.map(i => i.name), datasets: [{ data: resources.map(i => i.value), backgroundColor: resources.map(i => i.color) }] },
-    options: { plugins: { legend: { display: false } }, maintainAspectRatio: false }
+    data: {
+      labels: resources.map(item => item.name),
+      datasets: [{
+        label: "Available units",
+        data: resources.map(item => Number(item.value || 0)),
+        backgroundColor: resources.map(item => item.color || "#1769E8"),
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          beginAtZero: true
+        }
+      }
+    }
   });
 </script>
 {% endblock %}
