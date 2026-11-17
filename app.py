@@ -685,8 +685,12 @@ def volunteer():
 
                 elif action == "edit":
                     try:
-                        mission_id = int(request.form.get("mission_id") or 0)
-                        capacity = int(request.form.get("capacity") or 0)
+                        mission_id = int(
+                            request.form.get("mission_id") or 0
+                        )
+                        capacity = int(
+                            request.form.get("capacity") or 0
+                        )
                     except ValueError:
                         mission_id = 0
                         capacity = 0
@@ -695,68 +699,71 @@ def volunteer():
 
                     if not mission or mission.created_by != user_id:
                         flash("You cannot edit this mission.")
-                    else:
-                        title = (request.form.get("title") or "").strip()
-                        location = (request.form.get("location") or "").strip()
-                        task = (request.form.get("task") or "").strip()
-                        mission_date = (request.form.get("mission_date") or "").strip()
-                        organization = (request.form.get("organization") or "").strip()
 
-                        if not all([title, location, task, mission_date, organization]):
-                            flash("Please complete all mission fields, including Organized by.")
+                    else:
+                        title = (
+                            request.form.get("title") or ""
+                        ).strip()
+
+                        organization = (
+                            request.form.get("organization") or ""
+                        ).strip()
+
+                        location = (
+                            request.form.get("location") or ""
+                        ).strip()
+
+                        latitude = request.form.get(
+                            "latitude", type=float
+                        )
+
+                        longitude = request.form.get(
+                            "longitude", type=float
+                        )
+
+                        task = (
+                            request.form.get("task") or ""
+                        ).strip()
+
+                        mission_date = (
+                            request.form.get("mission_date") or ""
+                        ).strip()
+
+                        if not all([
+                            title,
+                            organization,
+                            location,
+                            task,
+                            mission_date
+                        ]):
+                            flash("Please complete all mission fields.")
+
                         elif capacity < 1:
                             flash("Volunteer capacity must be at least 1.")
+
+                        elif (latitude is None) != (longitude is None):
+                            flash("Please provide both latitude and longitude.")
+
                         else:
-                            current_app.logger.info(
-                                "Editing mission %s by NGO user %s",
-                                mission_id, user_id
-                            )
+                            if latitude is None:
+                                latitude, longitude = geocode_location(
+                                    location
+                                )
+
                             mission.title = title
+                            mission.organization = organization
                             mission.location = location
                             mission.latitude = latitude
                             mission.longitude = longitude
                             mission.task = task
                             mission.mission_date = mission_date
-                            mission.organization = organization
                             mission.capacity = capacity
+
                             db.commit()
+
                             flash("Mission updated successfully!")
 
-                elif action == "edit":
-                    try:
-                        mission_id = int(request.form.get("mission_id") or 0)
-                        capacity = int(request.form.get("capacity") or 0)
-                    except ValueError:
-                        mission_id = 0
-                        capacity = 0
-
-                    mission = db.get(Mission, mission_id)
-
-                    if not mission or mission.created_by != user_id:
-                        flash("You cannot edit this mission.")
-                    else:
-                        title = (request.form.get("title") or "").strip()
-                        location = (request.form.get("location") or "").strip()
-                        task = (request.form.get("task") or "").strip()
-                        mission_date = (request.form.get("mission_date") or "").strip()
-
-                        if not all([title, location, task, mission_date]):
-                            flash("Please complete all mission fields.")
-                        elif capacity < 1:
-                            flash("Volunteer capacity must be at least 1.")
-                        else:
-                            current_app.logger.info(
-                                "Editing mission %s by NGO user %s",
-                                mission_id, user_id
-                            )
-                            mission.title = title
-                            mission.location = location
-                            mission.task = task
-                            mission.mission_date = mission_date
-                            mission.capacity = capacity
-                            db.commit()
-                            flash("Mission updated successfully!")
-
+                
                 elif action == "delete":
                     try:
                         mission_id = int(request.form.get("mission_id") or 0)
