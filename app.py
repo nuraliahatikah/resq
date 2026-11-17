@@ -302,6 +302,22 @@ def disaster_map():
         current="map",
     )
 
+@app.route("/nearby-assistance")
+def nearby_assistance():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "ngo":
+        return redirect(url_for("volunteer"))
+
+    return render_template(
+        "nearby_assistance.html",
+        places=PLACES,
+        center=MALAYSIA_CENTER,
+        active="nearby",
+        layout="ngo",
+    )
+
 @app.route("/uploads/reports/<path:filename>")
 def uploaded_report_file(filename):
     return send_from_directory(

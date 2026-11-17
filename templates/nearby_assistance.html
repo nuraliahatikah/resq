@@ -1,0 +1,307 @@
+
+{% extends "dashboard_layout.html" %}
+
+{% block title %}Nearby Assistance Finder | RESQ{% endblock %}
+
+{% block content %}
+<div class="page">
+
+  <div style="margin-bottom:22px">
+    <h1>Nearby Assistance Finder</h1>
+    <p style="color:#64748B">
+      Find emergency shelters, hospitals, rescue centres
+      and NGO assistance points near your location.
+    </p>
+  </div>
+
+  <div class="card" style="padding:18px;margin-bottom:18px">
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="locate-btn">
+        Use My Current Location
+      </button>
+
+      <input id="search-location"
+             placeholder="Search assistance locations..."
+             style="flex:1;min-width:200px;padding:11px;border:1px solid #ddd;border-radius:8px">
+
+      <select id="category-filter"
+              style="padding:11px;border:1px solid #ddd;border-radius:8px">
+        <option value="all">All Assistance</option>
+        <option value="shelter">Emergency Shelters</option>
+        <option value="hospital">Hospitals</option>
+        <option value="rescue">Rescue Centres</option>
+        <option value="ngo">NGO Assistance</option>
+      </select>
+    </div>
+
+    <p id="location-status"
+       style="font-size:12px;color:#64748B;margin-top:12px">
+      Allow location access to find assistance near you.
+    </p>
+  </div>
+
+  <div class="card" style="padding:12px;margin-bottom:18px">
+    <div id="assistance-map"
+         style="height:480px;width:100%;border-radius:10px">
+    </div>
+  </div>
+
+  <div class="card" style="padding:20px">
+    <h3>Available Assistance Points</h3>
+    <div id="assistance-results">
+      <p style="color:#64748B">
+        Select your location to discover nearby assistance.
+      </p>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const existingPlaces = {{ places|tojson }};
+const assistanceCenter = {{ center|tojson }};
+
+const assistanceMap = L.map("assistance-map")
+  .setView(assistanceCenter, 7);
+
+L.tileLayer(
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    attribution: '&copy; OpenStreetMap contributors'
+  }
+).addTo(assistanceMap);
+
+const markers = L.layerGroup().addTo(assistanceMap);
+
+let allLocations = [];
+let userPosition = null;
+
+const colors = {
+  shelter: "#2563EB",
+  hospital: "#DC2626",
+  rescue: "#F59E0B",
+  ngo: "#7C3AED"
+};
+
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const rad = value => value * Math.PI / 180;
+
+  const dLat = rad(lat2 - lat1);
+  const dLon = rad(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) *
+    Math.cos(rad(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function showLocations() {
+  const category =
+    document.getElementById("category-filter").value;
+
+  const keyword =
+    document.getElementById("search-location")
+      .value.toLowerCase();
+
+  markers.clearLayers();
+
+  const results = allLocations
+    .filter(item =>
+      (category === "all" || item.type === category) &&
+      item.name.toLowerCase().includes(keyword)
+    )
+    .map(item => ({
+      ...item,
+      distance: userPosition
+        ? distanceKm(
+            userPosition[0],
+            userPosition[1],
+            item.latitude,
+            item.longitude
+          )
+        : null
+    }))
+    .sort((a, b) =>
+      (a.distance ?? Infinity) - (b.distance ?? Infinity)
+    );
+
+  const container =
+    document.getElementById("assistance-results");
+
+  container.innerHTML = "";
+
+  if (!results.length) {
+    container.textContent = "No matching locations found.";
+    return;
+  }
+
+  results.forEach(item => {
+    const marker = L.circleMarker(
+      [item.latitude, item.longitude],
+      {
+        radius: 9,
+        color: colors[item.type],
+        fillColor: colors[item.type],
+        fillOpacity: 0.9
+      }
+    ).addTo(markers);
+
+    marker.bindPopup(
+      `<strong>${item.name}</strong><br>${item.type}`
+    );
+
+    const card = document.createElement("div");
+    card.style.padding = "14px 0";
+    card.style.borderBottom = "1px solid #eee";
+
+    const title = document.createElement("strong");
+    title.textContent = item.name;
+
+    const details = document.createElement("p");
+    details.style.color = "#64748B";
+    details.style.fontSize = "13px";
+    details.textContent =
+      item.type.toUpperCase() +
+      (item.distance !== null
+        ? " · " + item.distance.toFixed(1) + " km away"
+        : "");
+
+    card.append(title, details);
+    container.appendChild(card);
+  });
+}
+
+// Existing RESQ NGO and shelter locations.
+existingPlaces.forEach(place => {
+  allLocations.push({
+    id: place.id,
+    name: place.name,
+    type: place.type === "ngo" ? "ngo" : "shelter",
+    latitude: Number(place.latitude),
+    longitude: Number(place.longitude)
+  });
+});
+
+// Discover additional real-world facilities using
+// OpenStreetMap Overpass API.
+async function loadNearbyFacilities(lat, lon) {
+  const status =
+    document.getElementById("location-status");
+
+  status.textContent = "Searching nearby facilities...";
+
+  const query = `
+    [out:json][timeout:25];
+    (
+      node["amenity"="hospital"](around:20000,${lat},${lon});
+      way["amenity"="hospital"](around:20000,${lat},${lon});
+      node["emergency"="rescue_station"](around:20000,${lat},${lon});
+      way["emergency"="rescue_station"](around:20000,${lat},${lon});
+      node["amenity"="shelter"](around:20000,${lat},${lon});
+      way["amenity"="shelter"](around:20000,${lat},${lon});
+    );
+    out center tags;
+  `;
+
+  try {
+    const response = await fetch(
+      "https://overpass-api.de/api/interpreter",
+      {
+        method: "POST",
+        body: query
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("OpenStreetMap service unavailable");
+    }
+
+    const data = await response.json();
+
+    data.elements.forEach(element => {
+      const latitude =
+        element.lat ?? element.center?.lat;
+
+      const longitude =
+        element.lon ?? element.center?.lon;
+
+      if (latitude == null || longitude == null) return;
+
+      const tags = element.tags || {};
+
+      const type =
+        tags.amenity === "hospital" ? "hospital" :
+        tags.emergency === "rescue_station" ? "rescue" :
+        "shelter";
+
+      allLocations.push({
+        id: "osm-" + element.type + "-" + element.id,
+        name: tags.name || "Unnamed " + type,
+        type,
+        latitude: Number(latitude),
+        longitude: Number(longitude)
+      });
+    });
+
+    status.textContent =
+      "Nearby facilities loaded. Distances are calculated from your location.";
+
+    showLocations();
+
+  } catch (error) {
+    status.textContent =
+      "Unable to retrieve additional facilities. Existing RESQ locations remain available.";
+    console.error(error);
+    showLocations();
+  }
+}
+
+document.getElementById("locate-btn")
+  .addEventListener("click", () => {
+
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser.");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+
+        userPosition = [lat, lon];
+
+        assistanceMap.setView(userPosition, 13);
+
+        L.marker(userPosition)
+          .addTo(assistanceMap)
+          .bindPopup("Your Current Location")
+          .openPopup();
+
+        loadNearbyFacilities(lat, lon);
+      },
+      () => {
+        document.getElementById("location-status")
+          .textContent =
+          "Location permission denied. Please enable location access.";
+      }
+    );
+  });
+
+document.getElementById("category-filter")
+  .addEventListener("change", showLocations);
+
+document.getElementById("search-location")
+  .addEventListener("input", showLocations);
+
+showLocations();
+
+setTimeout(() => assistanceMap.invalidateSize(), 250);
+</script>
+{% endblock %}

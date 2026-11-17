@@ -110,6 +110,10 @@
     <a class="{{ 'active' if active=='messages' else '' }}" href="{{ url_for('notifications') }}">{{ icon('bell') }} Notifications</a>
     <a class="{{ 'active' if active=='settings' else '' }}" href="{{ url_for('profile') }}">{{ icon('settings') }} Profile & Settings</a>
     <a href="{{ url_for('disaster_map') }}">{{ icon('map') }} Prediction Map</a>
+    <a class="{{ 'active' if active=='nearby' else '' }}"
+   href="{{ url_for('nearby_assistance') }}">
+   {{ icon('map') }} Nearby Assistance Finder
+</a>
     <a href="{{ url_for('report_emergency') }}">{{ icon('file') }} Report Emergency</a>
   {% else %}
     <a href="{{ url_for('home') }}">{{ icon('home') }} Home</a>

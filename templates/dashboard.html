@@ -46,9 +46,10 @@
 <section class="charts">
   <div class="card chart-card">
     <strong>Predicted Risk by District</strong>
-    <div class="chart-container">
-      <canvas id="trend"></canvas>
-    </div>
+<div style="color:#64748B;font-size:11px">
+  Random Forest Classification Results
+</div>
+<canvas id="trend" class="chart-box"></canvas>
   </div>
 
   <div class="card chart-card">
@@ -208,65 +209,78 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-  const predictions = {{ trend|tojson }};
-  const byState = {{ by_state|tojson }};
-  const resources = {{ resources|tojson }};
+      const predictions = JSON.parse('{{ trend|tojson|safe }}');
+      const byState = JSON.parse('{{ by_state|tojson|safe }}');
+      const inventoryResources = JSON.parse('{{ resources|tojson|safe }}');
 
-  const riskColors = {
+// Risk classification colours
+const riskColors = {
     High: "#EF4444",
     Medium: "#F59E0B",
     Low: "#16A34A"
-  };
+};
 
-  // 1. Random Forest prediction probability by district.
-  new Chart(document.getElementById("trend"), {
+// Random Forest predictions by district
+new Chart(document.getElementById("trend"), {
     type: "bar",
+
     data: {
-      labels: predictions.map(p => p.name || p.district || "Unknown"),
-      datasets: [{
-        label: "Risk Probability (%)",
-        data: predictions.map(p =>
-          Number(p.probability_percent ?? p.probability ?? 0)
-        ),
-        backgroundColor: predictions.map(p =>
-          riskColors[p.risk || p.predicted_risk] || "#1769E8"
-        ),
-        borderRadius: 5
-      }]
+        labels: predictions.map(p => p.name),
+
+        datasets: [{
+            label: "Model Confidence (%)",
+
+            data: predictions.map(
+                p => Number(p.probability_percent || 0)
+            ),
+
+            backgroundColor: predictions.map(
+                p => riskColors[p.risk] || "#1769E8"
+            ),
+
+            borderRadius: 6
+        }]
     },
+
     options: {
-      indexAxis: "y",
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: context => {
-              const prediction = predictions[context.dataIndex];
-              const risk = prediction.risk || prediction.predicted_risk || "Unknown";
-              return `${risk} risk: ${context.parsed.x.toFixed(2)}%`;
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+            legend: {
+                display: false
+            },
+
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const p = predictions[context.dataIndex];
+
+                        return [
+                            "Risk: " + p.risk,
+                            "Model confidence: " +
+                                p.probability_percent + "%",
+                            "Prediction date: " +
+                                p.prediction_date
+                        ];
+                    }
+                }
             }
-          }
-        }
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          max: 100,
-          title: {
-            display: true,
-            text: "Probability (%)"
-          }
         },
-        y: {
-          ticks: {
-            autoSkip: false
-          }
+
+        scales: {
+            x: {
+                beginAtZero: true,
+                max: 100,
+                title: {
+                    display: true,
+                    text: "Model Confidence (%)"
+                }
+            }
         }
-      }
     }
-  });
+});
 
   // 2. Actual emergency reports by state.
   new Chart(document.getElementById("donut"), {
@@ -294,11 +308,11 @@
   new Chart(document.getElementById("bars"), {
     type: "bar",
     data: {
-      labels: resources.map(item => item.name),
+      labels: inventoryResources.map(item => item.name),
       datasets: [{
         label: "Available units",
-        data: resources.map(item => Number(item.value || 0)),
-        backgroundColor: resources.map(item => item.color || "#1769E8"),
+        data: inventoryResources.map(item => Number(item.value || 0)),
+        backgroundColor: inventoryResources.map(item => item.color || "#1769E8"),
         borderRadius: 5
       }]
     },
