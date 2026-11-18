@@ -23,7 +23,7 @@ reader = csv.DictReader(
 selected = [
     row for row in reader
     if row.get("KATEGORI_FASILITI", "").strip().upper()
-    in {"HOSPITAL", "KLINIK"}
+    in {"HOSPITAL"}
 ]
 
 imported = 0

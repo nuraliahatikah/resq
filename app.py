@@ -44,6 +44,7 @@ from models import (
     ResourceRequest,
     InventoryItem,
     Notification,
+    Facility,
 )
 
 from data.mock_data import (
@@ -308,15 +309,18 @@ def nearby_assistance():
     if "user_id" not in session:
         return redirect(url_for("login"))
 
-    if session.get("role") != "ngo":
-        return redirect(url_for("volunteer"))
+    role = session.get("role")
+
+    if role not in {"ngo", "volunteer"}:
+        return redirect(url_for("login"))
 
     return render_template(
         "nearby_assistance.html",
         places=PLACES,
         center=MALAYSIA_CENTER,
         active="nearby",
-        layout="ngo",
+        current="nearby",
+        layout="ngo" if role == "ngo" else "volunteer",
     )
 
 
@@ -326,7 +330,7 @@ def nearby_assistance_missions():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorized"}), 401
 
-    if session.get("role") != "ngo":
+    if session.get("role") not in {"ngo", "volunteer"}:
         return jsonify({"error": "Forbidden"}), 403
 
     with SessionLocal() as db:
@@ -364,6 +368,98 @@ def nearby_assistance_missions():
         "missions": results
     })
 
+
+@app.route("/api/nearby-assistance/hospitals")
+def nearby_assistance_hospitals():
+
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    if session.get("role") not in {"ngo", "volunteer"}:
+        return jsonify({"error": "Forbidden"}), 403
+
+    with SessionLocal() as db:
+
+        hospitals = (
+            db.query(Facility)
+            .filter(
+                Facility.facility_type == "hospital",
+                Facility.latitude.isnot(None),
+                Facility.longitude.isnot(None)
+            )
+            .order_by(Facility.state, Facility.name)
+            .all()
+        )
+
+        results = []
+
+        for hospital in hospitals:
+            results.append({
+                "id": hospital.id,
+                "name": hospital.name,
+                "type": "hospital",
+                "state": hospital.state,
+                "district": hospital.district,
+                "address": hospital.address,
+                "phone": hospital.phone,
+                "latitude": hospital.latitude,
+                "longitude": hospital.longitude,
+                "status": hospital.status
+            })
+
+    return jsonify({
+        "total": len(results),
+        "hospitals": results
+    })
+
+
+@app.route("/api/nearby-assistance/facilities")
+def nearby_assistance_facilities():
+
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    if session.get("role") not in {"ngo", "volunteer"}:
+        return jsonify({"error": "Forbidden"}), 403
+
+    with SessionLocal() as db:
+
+        facilities = (
+            db.query(Facility)
+            .filter(
+                Facility.latitude.isnot(None),
+                Facility.longitude.isnot(None),
+                Facility.facility_type.in_([
+                    "hospital",
+                    "clinic"
+                ])
+            )
+            .order_by(Facility.name.asc())
+            .all()
+        )
+
+        results = []
+
+        for facility in facilities:
+
+            results.append({
+                "id": facility.id,
+                "external_id": facility.external_id,
+                "name": facility.name,
+                "type": facility.facility_type,
+                "state": facility.state,
+                "district": facility.district,
+                "address": facility.address,
+                "phone": facility.phone,
+                "latitude": facility.latitude,
+                "longitude": facility.longitude,
+                "status": facility.status
+            })
+
+    return jsonify({
+        "total": len(results),
+        "facilities": results
+    })
 
 @app.route("/uploads/reports/<path:filename>")
 def uploaded_report_file(filename):

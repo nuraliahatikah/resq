@@ -47,6 +47,7 @@
 
       {% if logged_in and role == 'volunteer' %}
         <a href="{{ url_for('volunteer', tab='available') }}" class="{{ 'active' if current=='volunteer' else '' }}">Available Missions</a>
+        <a href="{{ url_for('nearby_assistance') }}" class="{{ 'active' if current=='nearby' else '' }}">Nearby Assistance Finder</a>
         <a href="{{ url_for('volunteer', tab='mine') }}">My Missions</a>
         <a href="{{ url_for('notifications') }}">Notifications</a>
         <a href="{{ url_for('profile') }}">Profile</a>
@@ -78,6 +79,7 @@
 
     {% if logged_in and role == 'volunteer' %}
       <p><a href="{{ url_for('volunteer', tab='available') }}">Available Missions</a></p>
+      <p><a href="{{ url_for('nearby_assistance') }}">Nearby Assistance Finder</a></p>
       <p><a href="{{ url_for('volunteer', tab='mine') }}">My Missions</a></p>
       <p><a href="{{ url_for('notifications') }}">Notifications</a></p>
       <p><a href="{{ url_for('profile') }}">Profile</a></p>
@@ -118,6 +120,10 @@
   {% else %}
     <a href="{{ url_for('home') }}">{{ icon('home') }} Home</a>
     <a href="{{ url_for('disaster_map') }}">{{ icon('map') }} Disaster Map</a>
+    <a class="{{ 'active' if active=='nearby' else '' }}"
+       href="{{ url_for('nearby_assistance') }}">
+       {{ icon('map') }} Nearby Assistance Finder
+    </a>
     <a class="{{ 'active' if active=='report' else '' }}" href="{{ url_for('report_emergency') }}">{{ icon('file') }} Report Emergency</a>
     <a href="{{ url_for('volunteer', tab='available') }}">{{ icon('users') }} Available Missions</a>
     <a href="{{ url_for('volunteer', tab='mine') }}">{{ icon('file') }} My Missions</a>

@@ -29,6 +29,7 @@
         <option value="all">All Assistance</option>
         <option value="shelter">Emergency Shelters</option>
         <option value="hospital">Hospitals</option>
+        <option value="clinic">Clinics</option>
         <option value="rescue">Rescue Centres</option>
         <option value="ngo">NGO Assistance</option>
         <option value="mission">Volunteer Missions</option>
@@ -377,9 +378,72 @@ document.getElementById("category-filter")
 document.getElementById("search-location")
   .addEventListener("input", showLocations);
 
+
+  async function loadHealthcareFacilities() {
+
+    const status =
+        document.getElementById("location-status");
+
+    try {
+
+        const response = await fetch(
+            "/api/nearby-assistance/facilities"
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load facilities");
+        }
+
+        const data = await response.json();
+
+        // Remove previously loaded database facilities.
+        allLocations = allLocations.filter(
+            item =>
+                item.type !== "hospital" &&
+                item.type !== "clinic"
+        );
+
+        data.facilities.forEach(facility => {
+
+            allLocations.push({
+                id: "facility-" + facility.id,
+                name: facility.name,
+                type: facility.type,
+                latitude: Number(facility.latitude),
+                longitude: Number(facility.longitude),
+                state: facility.state,
+                district: facility.district,
+                address: facility.address,
+                phone: facility.phone,
+                status: facility.status
+            });
+
+        });
+
+        status.textContent =
+            data.total +
+            " hospitals and clinics loaded successfully.";
+
+        showLocations();
+
+    } catch (error) {
+
+        console.error(
+            "Healthcare facility loading error:",
+            error
+        );
+
+        status.textContent =
+            "Unable to load healthcare facilities.";
+
+    }
+}
+
 showLocations();
 
 loadVolunteerMissions();
+
+loadHealthcareFacilities();
 
 setTimeout(() => assistanceMap.invalidateSize(), 250);
 </script>
