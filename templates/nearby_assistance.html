@@ -31,6 +31,7 @@
         <option value="hospital">Hospitals</option>
         <option value="rescue">Rescue Centres</option>
         <option value="ngo">NGO Assistance</option>
+        <option value="mission">Volunteer Missions</option>
       </select>
     </div>
 
@@ -82,7 +83,8 @@ const colors = {
   shelter: "#2563EB",
   hospital: "#DC2626",
   rescue: "#F59E0B",
-  ngo: "#7C3AED"
+  ngo: "#7C3AED",
+  mission: "#059669"
 };
 
 function distanceKm(lat1, lon1, lat2, lon2) {
@@ -173,6 +175,24 @@ function showLocations() {
         : "");
 
     card.append(title, details);
+
+if (item.type === "mission") {
+
+  const missionInfo = document.createElement("p");
+
+  missionInfo.style.fontSize = "13px";
+  missionInfo.style.color = "#64748B";
+
+  missionInfo.textContent =
+    "Organization: " + item.organization +
+    " | Task: " + item.task +
+    " | Date: " + item.mission_date +
+    " | Capacity: " + item.capacity +
+    " | Status: " + item.status;
+
+  card.appendChild(missionInfo);
+}
+
     container.appendChild(card);
   });
 }
@@ -187,6 +207,63 @@ existingPlaces.forEach(place => {
     longitude: Number(place.longitude)
   });
 });
+
+
+async function loadVolunteerMissions() {
+
+  const status =
+    document.getElementById("location-status");
+
+  try {
+
+    const response = await fetch(
+      "/api/nearby-assistance/missions"
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to load missions");
+    }
+
+    const data = await response.json();
+
+    // Remove previously loaded mission records.
+    allLocations = allLocations.filter(
+      item => item.type !== "mission"
+    );
+
+    data.missions.forEach(mission => {
+
+      allLocations.push({
+        id: "mission-" + mission.id,
+        name: mission.name,
+        type: "mission",
+        latitude: Number(mission.latitude),
+        longitude: Number(mission.longitude),
+        location: mission.location,
+        organization: mission.organization,
+        task: mission.task,
+        mission_date: mission.mission_date,
+        capacity: mission.capacity,
+        status: mission.status
+      });
+
+    });
+
+    status.textContent =
+      data.total + " volunteer missions loaded from RESQ database.";
+
+    showLocations();
+
+  } catch (error) {
+
+    console.error("Mission loading error:", error);
+
+    status.textContent =
+      "Unable to load volunteer missions.";
+
+  }
+}
+
 
 // Discover additional real-world facilities using
 // OpenStreetMap Overpass API.
@@ -301,6 +378,8 @@ document.getElementById("search-location")
   .addEventListener("input", showLocations);
 
 showLocations();
+
+loadVolunteerMissions();
 
 setTimeout(() => assistanceMap.invalidateSize(), 250);
 </script>

@@ -241,16 +241,17 @@ def login():
 
                     # Update current application profile
                     store.profile.update(
-                        {
-                            "id": user.id,
-                            "email": user.email,
-                            "role": user.role,
-                            "full_name": user.full_name,
-                            "phone": user.phone,
-                            "organization": user.organization,
-                            "role_label": user.role_label,
-                        }
-                    )
+                    {
+                        "id": user.id,
+                        "email": user.email,
+                        "role": user.role,
+                        "full_name": user.full_name,
+                        "phone": user.phone,
+                        "address": user.address,
+                        "organization": user.organization,
+                        "role_label": user.role_label,
+                    }
+                )
 
                     store.user = dict(store.profile)
 
@@ -317,6 +318,52 @@ def nearby_assistance():
         active="nearby",
         layout="ngo",
     )
+
+
+@app.route("/api/nearby-assistance/missions")
+def nearby_assistance_missions():
+
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    if session.get("role") != "ngo":
+        return jsonify({"error": "Forbidden"}), 403
+
+    with SessionLocal() as db:
+
+        missions = (
+            db.query(Mission)
+            .filter(
+                Mission.latitude.isnot(None),
+                Mission.longitude.isnot(None)
+            )
+            .order_by(Mission.created_at.desc())
+            .all()
+        )
+
+        results = []
+
+        for mission in missions:
+
+            results.append({
+                "id": mission.id,
+                "name": mission.title,
+                "type": "mission",
+                "latitude": mission.latitude,
+                "longitude": mission.longitude,
+                "location": mission.location,
+                "organization": mission.organization,
+                "task": mission.task,
+                "mission_date": mission.mission_date,
+                "capacity": mission.capacity,
+                "status": mission.status
+            })
+
+    return jsonify({
+        "total": len(results),
+        "missions": results
+    })
+
 
 @app.route("/uploads/reports/<path:filename>")
 def uploaded_report_file(filename):
@@ -1533,6 +1580,7 @@ def profile():
                     "email": request.form.get("email", "").strip() or store.profile["email"],
                     "organization": request.form.get("organization", "").strip() or store.profile["organization"],
                     "phone": request.form.get("phone", "").strip() or store.profile["phone"],
+                    "address": request.form.get("address", "").strip() or store.profile.get("address", ""),
                     "role_label": request.form.get("role_label", "").strip() or store.profile["role_label"],
                 }
             )

@@ -293,3 +293,83 @@ class InventoryItem(Base):
         return self.available + self.in_use + self.reserved
 
 
+class Facility(Base):
+    __tablename__ = "facilities"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True
+    )
+
+    external_id: Mapped[str | None] = mapped_column(
+        String(150),
+        nullable=True
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False
+    )
+
+    facility_type: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        index=True
+    )
+
+    state: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+
+    district: Mapped[str] = mapped_column(
+        String(100),
+        default=""
+    )
+
+    address: Mapped[str] = mapped_column(
+        Text,
+        default=""
+    )
+
+    phone: Mapped[str] = mapped_column(
+    String(100),
+    default=""
+)
+
+    latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    longitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(50),
+        default="Active"
+    )
+
+    source: Mapped[str] = mapped_column(
+        String(100),
+        default="Manual"
+    )
+
+    source_url: Mapped[str] = mapped_column(
+        String(500),
+        default=""
+    )
+
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.utcnow
+    )
+

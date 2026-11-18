@@ -610,6 +610,11 @@ class AppStore:
                         )
                     )
 
+                    user.address = self.profile.get(
+                    "address",
+                    user.address,
+                )
+
                     user.organization = (
                         self.profile.get(
                             "organization",
