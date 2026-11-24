@@ -260,3 +260,128 @@ img { max-width: 100%; display: block; }
     }
 }
 
+
+/* Latest Alerts Box */
+.latest-alerts-box {
+    background: #ffffff;
+    border: 1px solid #e5eaf1;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    height: 340px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.latest-alerts-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.latest-alerts-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #172033;
+}
+
+.alerts-indicator {
+    font-size: 10px;
+    font-weight: 600;
+    color: #16a34a;
+    background: #dcfce7;
+    padding: 5px 9px;
+    border-radius: 20px;
+}
+
+.latest-alerts-list {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.latest-alerts-list .alert-card {
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+
+.latest-alerts-list p {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.view-all-alerts {
+    display: block;
+    padding-top: 12px;
+    margin-top: 8px;
+    border-top: 1px solid #e5eaf1;
+    color: #1769E8;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.view-all-alerts:hover {
+    color: #124eb0;
+}
+
+
+/* Individual Emergency Alert Cards */
+.latest-alerts-list .alert-card {
+    background: #f8fafc;
+    border: 1px solid #e8edf4;
+    border-left: 4px solid #F59E0B;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+    transition: all 0.2s ease;
+}
+
+.latest-alerts-list .alert-card:hover {
+    background: #f1f5f9;
+    border-color: #d5deea;
+    transform: translateY(-2px);
+}
+
+.latest-alerts-list .alert-card strong {
+    display: block;
+    color: #172033;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.latest-alerts-list .alert-card div {
+    color: #475569;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.latest-alerts-list .alert-card small {
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+
+/* Emergency Report Status Colours */
+.latest-alerts-list .alert-status-new {
+    border-left-color: #F59E0B;
+}
+
+.latest-alerts-list .alert-status-pending {
+    border-left-color: #F59E0B;
+}
+
+.latest-alerts-list .alert-status-in-progress {
+    border-left-color: #2563EB;
+}
+
+.latest-alerts-list .alert-status-resolved {
+    border-left-color: #16A34A;
+}
+

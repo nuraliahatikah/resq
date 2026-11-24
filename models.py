@@ -1,10 +1,16 @@
 from datetime import datetime
-from sqlalchemy import ForeignKey, UniqueConstraint
+
 from sqlalchemy import (
-    Boolean, DateTime, Float, ForeignKey, Integer,
-    String, Text, UniqueConstraint
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
 )
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text
+
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -136,8 +142,26 @@ class ResourceRequest(Base):
     __tablename__ = "resource_requests"
 
     id: Mapped[int] = mapped_column(
+        Integer,
         primary_key=True,
         autoincrement=True
+    )
+
+    requester_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
+    )
+
+    supplier_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
+    )
+
+    reviewed_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=True
     )
 
     item: Mapped[str] = mapped_column(
@@ -153,6 +177,12 @@ class ResourceRequest(Base):
     notes: Mapped[str] = mapped_column(
         Text,
         default=""
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(30),
+        default="Pending",
+        nullable=False
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -260,39 +290,65 @@ class MissionApplication(Base):
 class InventoryItem(Base):
     __tablename__ = "inventory_items"
 
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "item",
+            name="uq_inventory_user_item"
+        ),
+    )
+
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
+        Integer,
+        primary_key=True,
+        autoincrement=True
+    )
+
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True
     )
 
     item: Mapped[str] = mapped_column(
-        String(255), nullable=False, unique=True
+        String(255),
+        nullable=False
     )
 
     available: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False
+        Integer,
+        default=0,
+        nullable=False
     )
 
     in_use: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False
+        Integer,
+        default=0,
+        nullable=False
     )
 
     reserved: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False
+        Integer,
+        default=0,
+        nullable=False
     )
 
     icon: Mapped[str] = mapped_column(
-        String(50), default="package", nullable=False
+        String(50),
+        default="package",
+        nullable=False
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow
+        DateTime,
+        default=datetime.utcnow
     )
 
     @property
     def total(self) -> int:
         return self.available + self.in_use + self.reserved
 
-
+    
 class Facility(Base):
     __tablename__ = "facilities"
 

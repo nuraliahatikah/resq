@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from io import BytesIO
 from xml.sax.saxutils import escape
@@ -97,16 +97,25 @@ def inject_globals():
 
 @app.route("/")
 def home():
+    reports = store.get_database_reports()
+    predictions = get_predictions()
+
+    high_risk_count = sum(
+        1 for item in predictions
+        if item.get("risk") == "High"
+    )
+
     return render_template(
         "home.html",
-        alerts=LATEST_ALERTS,
-        predictions=get_predictions(),
+        alerts=reports,
+        predictions=predictions,
         places=PLACES,
+        reports=reports,
+        reports_count=len(reports),
+        high_risk_count=high_risk_count,
         center=MALAYSIA_CENTER,
         current="home",
     )
-
-
 @app.route("/register", methods=["GET", "POST"])
 def register():
     error = None
@@ -468,6 +477,49 @@ def uploaded_report_file(filename):
         filename,
     )
 
+
+@app.route("/dashboard/reports/<int:report_id>/media/<media_type>")
+def view_report_media(report_id, media_type):
+
+    # Only logged-in NGO users can view emergency report media
+    if "user_id" not in session:
+        abort(401)
+
+    if session.get("role") != "ngo":
+        abort(403)
+
+    # Only allow photo or video
+    if media_type not in {"photo", "video"}:
+        abort(404)
+
+    # Retrieve the actual emergency report from PostgreSQL
+    with SessionLocal() as db:
+
+        report = db.get(ReportEmergency, report_id)
+
+        if not report:
+            abort(404)
+
+        # Get the correct media filename
+        filename = (
+            report.photo_path
+            if media_type == "photo"
+            else report.video_path
+        )
+
+        if not filename:
+            abort(404)
+
+        # Only serve files from the report upload directory
+        upload_folder = app.config["UPLOAD_FOLDER"]
+
+        return send_from_directory(
+            upload_folder,
+            filename,
+            as_attachment=False,
+        )
+
+
 @app.route("/report-emergency", methods=["GET", "POST"])
 def report_emergency():
     form = {
@@ -702,7 +754,7 @@ def api_geocode_location():
         "success": True,
         "latitude": latitude,
         "longitude": longitude,
-        "attribution": "© OpenStreetMap contributors"
+        "attribution": "Â© OpenStreetMap contributors"
     })
 
 @app.route("/volunteer", methods=["GET", "POST"])
@@ -1426,44 +1478,96 @@ def dashboard():
     )
 
 
+
 @app.route("/resources", methods=["GET", "POST"])
 def resources():
+    from sqlalchemy import func
+
     if "user_id" not in session:
         return redirect(url_for("login"))
 
     if session.get("role") != "ngo":
         return redirect(url_for("volunteer"))
 
-    if request.method == "POST":
-        action = request.form.get("action", "request").strip()
+    user_id = int(session["user_id"])
 
-        # Add a new inventory item.
-        if action == "add":
-            item_name = request.form.get("item", "").strip()
-            icon = request.form.get("icon", "package").strip() or "package"
+    with SessionLocal() as db:
+        current_user = db.get(User, user_id)
 
-            try:
-                available = int(request.form.get("available", "0"))
-                in_use = int(request.form.get("in_use", "0"))
-                reserved = int(request.form.get("reserved", "0"))
-            except (TypeError, ValueError):
-                flash("Please enter valid stock quantities.")
-                return redirect(url_for("resources"))
+        if not current_user:
+            session.clear()
+            return redirect(url_for("login"))
 
-            if not item_name:
-                flash("Item name is required.")
-            elif min(available, in_use, reserved) < 0:
-                flash("Stock quantities cannot be negative.")
-            else:
-                with SessionLocal() as db:
+        current_organization = (
+        current_user.organization
+        or current_user.full_name
+        or current_user.email
+    )
+
+        # Only the first NGO to access the new inventory system
+        # will receive existing unassigned inventory records.
+        db.query(InventoryItem).filter(
+            InventoryItem.user_id.is_(None)
+        ).update(
+            {InventoryItem.user_id: user_id},
+            synchronize_session=False
+        )
+
+        # Seed initial inventory if the database is empty.
+        if db.query(InventoryItem).count() == 0:
+            for row in store.inventory:
+                db.add(InventoryItem(
+                    user_id=user_id,
+                    item=row["item"],
+                    available=row["available"],
+                    in_use=row["in_use"],
+                    reserved=row["reserved"],
+                    icon=row.get("icon", "package"),
+                ))
+            db.flush()
+
+        db.commit()
+
+        if request.method == "POST":
+            action = (request.form.get("action") or "").strip()
+
+            # -----------------------------------------
+            # ADD INVENTORY
+            # -----------------------------------------
+            if action == "add":
+                item_name = (
+                    request.form.get("item") or ""
+                ).strip()
+
+                icon = (
+                    request.form.get("icon") or "package"
+                ).strip()
+
+                try:
+                    available = int(request.form.get("available", 0))
+                    in_use = int(request.form.get("in_use", 0))
+                    reserved = int(request.form.get("reserved", 0))
+                except (TypeError, ValueError):
+                    flash("Please enter valid stock quantities.")
+                    return redirect(url_for("resources"))
+
+                if not item_name:
+                    flash("Resource name is required.")
+
+                elif min(available, in_use, reserved) < 0:
+                    flash("Stock quantities cannot be negative.")
+
+                else:
                     existing = db.query(InventoryItem).filter(
-                        InventoryItem.item.ilike(item_name)
+                        InventoryItem.user_id == user_id,
+                        func.lower(InventoryItem.item) == item_name.lower()
                     ).first()
 
                     if existing:
-                        flash("This inventory item already exists.")
+                        flash("This resource already exists in your inventory.")
                     else:
                         db.add(InventoryItem(
+                            user_id=user_id,
                             item=item_name,
                             available=available,
                             in_use=in_use,
@@ -1471,127 +1575,337 @@ def resources():
                             icon=icon,
                         ))
                         db.commit()
-                        flash("Inventory item added successfully.")
+                        flash("Resource added to your organization's inventory.")
 
-            return redirect(url_for("resources"))
-
-        # Edit an existing inventory item.
-        if action == "update":
-            try:
-                item_id = int(request.form.get("item_id", "0"))
-                available = int(request.form.get("available", "0"))
-                in_use = int(request.form.get("in_use", "0"))
-                reserved = int(request.form.get("reserved", "0"))
-            except (TypeError, ValueError):
-                flash("Please enter valid inventory details.")
                 return redirect(url_for("resources"))
 
-            item_name = request.form.get("item", "").strip()
+            # -----------------------------------------
+            # UPDATE INVENTORY
+            # -----------------------------------------
+            elif action == "update":
+                try:
+                    item_id = int(request.form.get("item_id", 0))
+                    available = int(request.form.get("available", 0))
+                    in_use = int(request.form.get("in_use", 0))
+                    reserved = int(request.form.get("reserved", 0))
+                except (TypeError, ValueError):
+                    flash("Please enter valid inventory details.")
+                    return redirect(url_for("resources"))
 
-            if not item_name or min(available, in_use, reserved) < 0:
-                flash("Enter an item name and non-negative quantities.")
-                return redirect(url_for("resources"))
+                if min(available, in_use, reserved) < 0:
+                    flash("Stock quantities cannot be negative.")
+                    return redirect(url_for("resources"))
 
-            with SessionLocal() as db:
-                inventory_item = db.get(InventoryItem, item_id)
-
-                duplicate = db.query(InventoryItem).filter(
-                    InventoryItem.item.ilike(item_name),
-                    InventoryItem.id != item_id,
+                inventory_item = db.query(InventoryItem).filter_by(
+                    id=item_id,
+                    user_id=user_id
                 ).first()
 
                 if not inventory_item:
-                    flash("Inventory item not found.")
-                elif duplicate:
-                    flash("Another inventory item has that name.")
+                    flash("Inventory item not found or access denied.")
                 else:
-                    inventory_item.item = item_name
                     inventory_item.available = available
                     inventory_item.in_use = in_use
                     inventory_item.reserved = reserved
+
                     db.commit()
                     flash("Inventory updated successfully.")
 
-            return redirect(url_for("resources"))
-
-        # Delete an inventory item.
-        if action == "delete":
-            try:
-                item_id = int(request.form.get("item_id", "0"))
-            except (TypeError, ValueError):
-                flash("Invalid inventory item.")
                 return redirect(url_for("resources"))
 
-            with SessionLocal() as db:
-                inventory_item = db.get(InventoryItem, item_id)
+            # -----------------------------------------
+            # DELETE INVENTORY
+            # -----------------------------------------
+            elif action == "delete":
+                try:
+                    item_id = int(request.form.get("item_id", 0))
+                except (TypeError, ValueError):
+                    flash("Invalid inventory item.")
+                    return redirect(url_for("resources"))
 
-                if inventory_item:
+                inventory_item = db.query(InventoryItem).filter_by(
+                    id=item_id,
+                    user_id=user_id
+                ).first()
+
+                if not inventory_item:
+                    flash("Inventory item not found or access denied.")
+                else:
                     db.delete(inventory_item)
                     db.commit()
                     flash("Inventory item deleted.")
-                else:
-                    flash("Inventory item not found.")
 
-            return redirect(url_for("resources"))
-
-        # Request resources.
-        if action == "request":
-            notes = request.form.get("notes", "").strip()
-
-            try:
-                item_id = int(request.form.get("item_id", "0"))
-                quantity = int(request.form.get("quantity", "0"))
-            except (TypeError, ValueError):
-                flash("Please select a resource and enter a valid quantity.")
                 return redirect(url_for("resources"))
 
-            if quantity < 1:
-                flash("Quantity must be at least 1.")
-            else:
-                with SessionLocal() as db:
-                    inventory_item = db.get(InventoryItem, item_id)
+            # -----------------------------------------
+            # SUBMIT RESOURCE REQUEST
+            # -----------------------------------------
+            elif action == "request":
+                item_name = (
+                    request.form.get("item") or ""
+                ).strip()
 
-                    if inventory_item is None:
-                        flash("Selected resource was not found.")
+                notes = (
+                    request.form.get("notes") or ""
+                ).strip()
+
+                try:
+                    quantity = int(request.form.get("quantity", 0))
+                except (TypeError, ValueError):
+                    quantity = 0
+
+                if not item_name:
+                    flash("Please select a resource.")
+
+                elif quantity < 1:
+                    flash("Quantity must be at least 1.")
+
+                else:
+                    # Resource must exist in RESQ's inventory catalog.
+                    resource_exists = db.query(InventoryItem.id).filter(
+                        func.lower(InventoryItem.item) == item_name.lower()
+                    ).first()
+
+                    if not resource_exists:
+                        flash("Selected resource is not available in the RESQ inventory catalog.")
                     else:
-                        try:
-                            store.request_resources(
-                                inventory_item.item,
-                                quantity,
-                                notes,
-                            )
-                            flash("Resource request submitted successfully.")
-                        except Exception:
-                            flash("Could not submit the request. Please try again.")
+                        db.add(ResourceRequest(
+                            requester_id=user_id,
+                            item=item_name,
+                            quantity=quantity,
+                            notes=notes,
+                            status="Pending",
+                        ))
 
-            return redirect(url_for("resources"))
-        
-    # Load inventory from PostgreSQL.
-    with SessionLocal() as db:
-        if db.query(InventoryItem).count() == 0:
-            for row in store.inventory:
-                db.add(InventoryItem(
-                    item=row["item"],
-                    available=row["available"],
-                    in_use=row["in_use"],
-                    reserved=row["reserved"],
-                    icon=row.get("icon", "package"),
-                ))
-            db.commit()
+                        db.commit()
+                        flash("Resource request submitted successfully.")
 
+                return redirect(url_for("resources"))
+
+            # -----------------------------------------
+            # APPROVE RESOURCE REQUEST
+            # -----------------------------------------
+            elif action == "approve_request":
+                try:
+                    request_id = int(
+                        request.form.get("request_id", 0)
+                    )
+                except (TypeError, ValueError):
+                    request_id = 0
+
+                resource_request = (
+                    db.query(ResourceRequest)
+                    .filter_by(id=request_id)
+                    .with_for_update()
+                    .first()
+                )
+
+                if not resource_request:
+                    flash("Resource request not found.")
+
+                elif resource_request.status != "Pending":
+                    flash("This request has already been reviewed.")
+
+                elif resource_request.requester_id == user_id:
+                    flash("You cannot approve your own resource request.")
+
+                else:
+                    # Supplier is ALWAYS the currently logged-in NGO.
+                    supplier_stock = (
+                        db.query(InventoryItem)
+                        .filter(
+                            InventoryItem.user_id == user_id,
+                            func.lower(InventoryItem.item)
+                            == resource_request.item.lower()
+                        )
+                        .with_for_update()
+                        .first()
+                    )
+
+                    if not supplier_stock:
+                        flash(
+                            "Your organization does not have this resource."
+                        )
+
+                    elif supplier_stock.available < resource_request.quantity:
+                        flash(
+                            "Insufficient available stock in your organization."
+                        )
+
+                    else:
+                        supplier_stock.available -= resource_request.quantity
+                        supplier_stock.reserved += resource_request.quantity
+
+                        resource_request.supplier_id = user_id
+                        resource_request.reviewed_by = user_id
+                        resource_request.status = "Approved"
+
+                        if resource_request.requester_id:
+                            db.add(Notification(
+                                user_id=resource_request.requester_id,
+                                kind="resource",
+                                title="Resource Request Approved",
+                                location=current_organization,
+                                description=(
+                                    f"Your request for "
+                                    f"{resource_request.quantity} "
+                                    f"{resource_request.item} has been approved "
+                                    f"by {current_organization}. "
+                                    f"The resources have been reserved."
+                                ),
+                                unread=True,
+                            ))
+
+                        db.commit()
+                        flash("Request approved and stock reserved successfully.")
+
+                return redirect(url_for("resources"))
+
+            # -----------------------------------------
+            # REJECT RESOURCE REQUEST
+            # -----------------------------------------
+            elif action == "reject_request":
+                try:
+                    request_id = int(
+                        request.form.get("request_id", 0)
+                    )
+                except (TypeError, ValueError):
+                    request_id = 0
+
+                resource_request = (
+                    db.query(ResourceRequest)
+                    .filter_by(id=request_id)
+                    .with_for_update()
+                    .first()
+                )
+
+                if not resource_request:
+                    flash("Resource request not found.")
+
+                elif resource_request.status != "Pending":
+                    flash("This request has already been reviewed.")
+
+                elif resource_request.requester_id == user_id:
+                    flash("You cannot reject your own resource request.")
+
+                else:
+                    resource_request.status = "Rejected"
+                    resource_request.reviewed_by = user_id
+                    resource_request.supplier_id = None
+
+                    if resource_request.requester_id:
+                        db.add(Notification(
+                            user_id=resource_request.requester_id,
+                            kind="resource",
+                            title="Resource Request Rejected",
+                            location=current_organization,
+                            description=(
+                                f"Your request for "
+                                f"{resource_request.quantity} "
+                                f"{resource_request.item} was rejected by "
+                                f"{current_organization}."
+                            ),
+                            unread=True,
+                        ))
+
+                    db.commit()
+                    flash("Resource request rejected.")
+
+                return redirect(url_for("resources"))
+
+        # -----------------------------------------
+        # INDIVIDUAL NGO INVENTORY
+        # -----------------------------------------
         inventory = (
             db.query(InventoryItem)
-            .order_by(InventoryItem.item)
+            .filter(InventoryItem.user_id == user_id)
+            .order_by(InventoryItem.item.asc())
             .all()
         )
+
+        # -----------------------------------------
+        # COMBINED STOCK FROM ALL NGOS
+        # -----------------------------------------
+        totals = db.query(
+            func.coalesce(func.sum(InventoryItem.available), 0),
+            func.coalesce(func.sum(InventoryItem.in_use), 0),
+            func.coalesce(func.sum(InventoryItem.reserved), 0),
+        ).one()
+
+        total_available = int(totals[0])
+        total_in_use = int(totals[1])
+        total_reserved = int(totals[2])
+
+        # -----------------------------------------
+        # RESOURCE OPTIONS FROM ALL NGOS
+        # -----------------------------------------
+        resource_options = [
+            row[0]
+            for row in (
+                db.query(InventoryItem.item)
+                .distinct()
+                .order_by(InventoryItem.item.asc())
+                .all()
+            )
+        ]
+
+        # -----------------------------------------
+        # RECENT REQUESTS FROM ALL NGOS
+        # -----------------------------------------
+        recent_records = (
+            db.query(ResourceRequest, User)
+            .outerjoin(
+                User,
+                ResourceRequest.requester_id == User.id
+            )
+            .order_by(ResourceRequest.created_at.desc())
+            .limit(50)
+            .all()
+        )
+
+        recent_requests = []
+
+        for resource_request, requester in recent_records:
+            supplier = (
+                db.get(User, resource_request.supplier_id)
+                if resource_request.supplier_id
+                else None
+            )
+
+            recent_requests.append({
+                "id": resource_request.id,
+                "item": resource_request.item,
+                "quantity": resource_request.quantity,
+                "notes": resource_request.notes,
+                "status": resource_request.status,
+                "created_at": resource_request.created_at,
+                "requester_id": resource_request.requester_id,
+                "requester_name": (
+                    requester.organization or requester.full_name
+                    if requester else "Legacy request"
+                ),
+                "supplier_name": (
+                    supplier.organization or supplier.full_name
+                    if supplier else "-"
+                ),
+                "is_own_request": (
+                    resource_request.requester_id == user_id
+                ),
+            })
 
     return render_template(
         "resources.html",
         inventory=inventory,
-        requests=store.resource_requests,
+        requests=recent_requests,
+        resource_options=resource_options,
+        total_available=total_available,
+        total_in_use=total_in_use,
+        total_reserved=total_reserved,
+        current_organization=current_organization,
         active="resources",
         layout="ngo",
     )
+
 
 
 @app.route("/notifications")
@@ -1720,3 +2034,5 @@ def api_predictions():
 
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5000)
+
+

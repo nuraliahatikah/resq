@@ -1,4 +1,4 @@
-
+﻿
 {% extends "dashboard_layout.html" %}
 {% block title %}Resource Inventory | RESQ{% endblock %}
 
@@ -197,10 +197,9 @@
     .inv-header h1 { font-size:23px; }
   }
 </style>
-
-{% set available_total = inventory | sum(attribute='available') %}
-{% set in_use_total = inventory | sum(attribute='in_use') %}
-{% set reserved_total = inventory | sum(attribute='reserved') %}
+{{ "{:,}".format(total_available | int) }}
+{{ "{:,}".format(total_in_use | int) }}
+{{ "{:,}".format(total_reserved | int) }}
 
 <div class="inv-header">
   <div>
@@ -213,32 +212,32 @@
   <button class="inv-button"
           type="button"
           onclick="document.getElementById('request-panel').scrollIntoView({behavior:'smooth'})">
-    ＋ Request Resources
+    ï¼‹ Request Resources
   </button>
 </div>
 
 <div class="inv-stats">
   <div class="inv-stat">
     <div class="inv-stat-label">Available Stock</div>
-    <span class="inv-stat-number">{{ "{:,}".format(available_total) }}</span>
+    <span class="inv-stat-number">{{ "{:,}".format(total_available | int) }}</span>
     <div class="inv-muted">Ready for deployment</div>
   </div>
 
   <div class="inv-stat">
     <div class="inv-stat-label">Currently In Use</div>
-    <span class="inv-stat-number">{{ "{:,}".format(in_use_total) }}</span>
+    <span class="inv-stat-number">{{ "{:,}".format(total_in_use | int) }}</span>
     <div class="inv-muted">Allocated to ongoing activities</div>
   </div>
 
   <div class="inv-stat">
     <div class="inv-stat-label">Reserved Stock</div>
-    <span class="inv-stat-number">{{ "{:,}".format(reserved_total) }}</span>
+    <span class="inv-stat-number">{{ "{:,}".format(total_reserved | int) }}</span>
     <div class="inv-muted">Set aside for planned needs</div>
   </div>
 </div>
 
 <div class="inv-panel">
-  <h2>Stock Overview</h2>
+  <h2>Stock Overview - {{ current_organization }}</h2>
 
   <div class="inv-table-wrap">
     <table class="inv-table">
@@ -327,7 +326,7 @@
 </div>
 
 <div class="inv-panel">
-  <h2>＋ Add Resource</h2>
+  <h2>ï¼‹ Add Resource</h2>
 
   <form method="POST">
     <input type="hidden" name="action" value="add">
@@ -374,11 +373,13 @@
     <div class="inv-grid">
       <div class="inv-field">
         <label>Resource</label>
-        <select name="item_id" required>
-          {% for row in inventory %}
-          <option value="{{ row.id }}">{{ row.item }}</option>
-          {% endfor %}
-        </select>
+        <select name="item" required>
+    <option value="">Select Resource</option>
+
+    {% for resource in resource_options %}
+    <option value="{{ resource }}">{{ resource }}</option>
+    {% endfor %}
+</select>
       </div>
 
       <div class="inv-field">
@@ -401,39 +402,155 @@
 </div>
 
 {% if requests %}
+
 <div class="inv-panel">
-  <h2>Recent Resource Requests</h2>
 
-  <div class="inv-table-wrap">
-    <table class="inv-table">
-      <thead>
-        <tr>
-          <th>Resource</th>
-          <th>Quantity</th>
-          <th>Reason</th>
-          <th>Submitted</th>
-        </tr>
-      </thead>
+    <h2>Recent Resource Requests</h2>
 
-      <tbody>
-        {% for item in requests %}
-        <tr>
-          <td class="inv-item-name">{{ item.item }}</td>
-          <td>{{ item.quantity }}</td>
-          <td>{{ item.notes or '-' }}</td>
-          <td>
-            {% if item.created_at %}
-            {{ item.created_at }}
-          {% else %}
-            -
-          {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <div class="inv-table-wrap">
+
+        <table class="inv-table">
+
+            <thead>
+                <tr>
+                    <th>Requesting NGO</th>
+                    <th>Resource</th>
+                    <th>Quantity</th>
+                    <th>Reason</th>
+                    <th>Supplying NGO</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for item in requests %}
+
+                <tr>
+
+                    <td>
+                        <strong>{{ item.requester_name }}</strong>
+                    </td>
+
+                    <td class="inv-item-name">
+                        {{ item.item }}
+                    </td>
+
+                    <td>{{ item.quantity }}</td>
+
+                    <td>{{ item.notes or '-' }}</td>
+
+                    <td>
+                        {{ item.supplier_name }}
+                    </td>
+
+                    <td>
+                        {% if item.created_at %}
+                            {{ item.created_at.strftime('%d %B %Y, %I:%M %p') }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if item.status == 'Approved' %}
+                            <span class="inv-pill ok">Approved</span>
+
+                        {% elif item.status == 'Rejected' %}
+                            <span class="inv-pill low">Rejected</span>
+
+                        {% else %}
+                            <span class="inv-pill low">Pending</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+
+                        {% if item.status == 'Pending' and not item.is_own_request %}
+
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+
+                                <form method="POST"
+                                      onsubmit="return confirm('Approve this request and reserve stock from {{ current_organization }}?');">
+
+                                    <input type="hidden"
+                                           name="action"
+                                           value="approve_request">
+
+                                    <input type="hidden"
+                                           name="request_id"
+                                           value="{{ item.id }}">
+
+                                    <button class="inv-button"
+                                            type="submit">
+                                        Approve
+                                    </button>
+
+                                </form>
+
+                                <form method="POST"
+                                      onsubmit="return confirm('Are you sure you want to reject this request?');">
+
+                                    <input type="hidden"
+                                           name="action"
+                                           value="reject_request">
+
+                                    <input type="hidden"
+                                           name="request_id"
+                                           value="{{ item.id }}">
+
+                                    <button class="inv-button danger"
+                                            type="submit">
+                                        Reject
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                            <div class="inv-muted">
+                                Supplier: {{ current_organization }}
+                            </div>
+
+                        {% elif item.is_own_request and item.status == 'Pending' %}
+
+                            <span class="inv-muted">
+                                Awaiting response
+                            </span>
+
+                        {% else %}
+
+                            <span class="inv-muted">
+                                Reviewed
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="8" class="inv-empty">
+                        No resource requests found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
 </div>
+
 {% endif %}
 
 {% endblock %}
+

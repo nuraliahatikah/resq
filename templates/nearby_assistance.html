@@ -9,8 +9,7 @@
   <div style="margin-bottom:22px">
     <h1>Nearby Assistance Finder</h1>
     <p style="color:#64748B">
-      Find emergency shelters, hospitals, rescue centres
-      and NGO assistance points near your location.
+      Find emergency shelters, hospitals and NGO assistance points near your location.
     </p>
   </div>
 
@@ -29,8 +28,6 @@
         <option value="all">All Assistance</option>
         <option value="shelter">Emergency Shelters</option>
         <option value="hospital">Hospitals</option>
-        <option value="clinic">Clinics</option>
-        <option value="rescue">Rescue Centres</option>
         <option value="ngo">NGO Assistance</option>
         <option value="mission">Volunteer Missions</option>
       </select>
@@ -83,7 +80,6 @@ let userPosition = null;
 const colors = {
   shelter: "#2563EB",
   hospital: "#DC2626",
-  rescue: "#F59E0B",
   ngo: "#7C3AED",
   mission: "#059669"
 };
@@ -103,6 +99,7 @@ function distanceKm(lat1, lon1, lat2, lon2) {
 
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
+
 
 function showLocations() {
   const category =
@@ -144,70 +141,123 @@ function showLocations() {
     return;
   }
 
-  results.forEach(item => {
+  // First result is the nearest assistance point.
+  const nearestIndex = userPosition ? 0 : -1;
+
+  results.forEach((item, index) => {
+
+    const isNearest = index === nearestIndex;
+    const markerColor = isNearest
+      ? "#16A34A"
+      : (colors[item.type] || "#64748B");
+
+    // MAP MARKER
     const marker = L.circleMarker(
       [item.latitude, item.longitude],
       {
-        radius: 9,
-        color: colors[item.type],
-        fillColor: colors[item.type],
-        fillOpacity: 0.9
+        radius: isNearest ? 12 : 9,
+        color: markerColor,
+        fillColor: markerColor,
+        fillOpacity: 0.95,
+        weight: isNearest ? 4 : 2
       }
     ).addTo(markers);
 
     marker.bindPopup(
-      `<strong>${item.name}</strong><br>${item.type}`
+      `<strong>${item.name}</strong>` +
+      (isNearest
+        ? '<br><span style="color:#16A34A;font-weight:bold">★ NEAREST</span>'
+        : '') +
+      `<br>${item.type}` +
+      (item.distance !== null
+        ? `<br>${item.distance.toFixed(1)} km away`
+        : '')
     );
 
+    // ASSISTANCE RESULT BOX
     const card = document.createElement("div");
-    card.style.padding = "14px 0";
-    card.style.borderBottom = "1px solid #eee";
+
+    card.style.padding = "16px";
+    card.style.marginBottom = "10px";
+    card.style.borderRadius = "12px";
+    card.style.transition = "0.2s ease";
+
+    if (isNearest) {
+      card.style.background = "#DCFCE7";
+      card.style.border = "2px solid #22C55E";
+      card.style.boxShadow = "0 2px 8px rgba(34,197,94,0.12)";
+    } else {
+      card.style.background = "#FFFFFF";
+      card.style.border = "1px solid #E5E7EB";
+    }
+
+    // TITLE AND NEAREST BADGE
+    const titleRow = document.createElement("div");
+
+    titleRow.style.display = "flex";
+    titleRow.style.alignItems = "center";
+    titleRow.style.justifyContent = "space-between";
+    titleRow.style.gap = "10px";
 
     const title = document.createElement("strong");
     title.textContent = item.name;
+    title.style.color = isNearest ? "#166534" : "#0F172A";
 
+    titleRow.appendChild(title);
+
+    if (isNearest) {
+      const badge = document.createElement("span");
+
+      badge.textContent = "NEAREST";
+      badge.style.background = "#16A34A";
+      badge.style.color = "#FFFFFF";
+      badge.style.padding = "5px 12px";
+      badge.style.borderRadius = "20px";
+      badge.style.fontSize = "11px";
+      badge.style.fontWeight = "bold";
+      badge.style.whiteSpace = "nowrap";
+
+      titleRow.appendChild(badge);
+    }
+
+    // DISTANCE AND CATEGORY
     const details = document.createElement("p");
-    details.style.color = "#64748B";
+
     details.style.fontSize = "13px";
+    details.style.margin = "8px 0 0";
+    details.style.color = isNearest ? "#15803D" : "#64748B";
+    details.style.fontWeight = isNearest ? "600" : "normal";
+
     details.textContent =
       item.type.toUpperCase() +
       (item.distance !== null
         ? " · " + item.distance.toFixed(1) + " km away"
         : "");
 
-    card.append(title, details);
+    card.append(titleRow, details);
 
-if (item.type === "mission") {
+    // VOLUNTEER MISSION INFORMATION
+    if (item.type === "mission") {
 
-  const missionInfo = document.createElement("p");
+      const missionInfo = document.createElement("p");
 
-  missionInfo.style.fontSize = "13px";
-  missionInfo.style.color = "#64748B";
+      missionInfo.style.fontSize = "13px";
+      missionInfo.style.color = "#64748B";
 
-  missionInfo.textContent =
-    "Organization: " + item.organization +
-    " | Task: " + item.task +
-    " | Date: " + item.mission_date +
-    " | Capacity: " + item.capacity +
-    " | Status: " + item.status;
+      missionInfo.textContent =
+        "Organization: " + item.organization +
+        " | Task: " + item.task +
+        " | Date: " + item.mission_date +
+        " | Capacity: " + item.capacity +
+        " | Status: " + item.status;
 
-  card.appendChild(missionInfo);
-}
+      card.appendChild(missionInfo);
+    }
 
     container.appendChild(card);
   });
 }
 
-// Existing RESQ NGO and shelter locations.
-existingPlaces.forEach(place => {
-  allLocations.push({
-    id: place.id,
-    name: place.name,
-    type: place.type === "ngo" ? "ngo" : "shelter",
-    latitude: Number(place.latitude),
-    longitude: Number(place.longitude)
-  });
-});
 
 
 async function loadVolunteerMissions() {
