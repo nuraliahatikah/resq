@@ -115,6 +115,7 @@
             <th style="padding:10px">Status</th>
             <th style="padding:10px">Date</th>
             <th style="padding:10px">Media</th>
+            <th style="padding:10px">PDF Report</th>
 
           </tr>
         </thead>
@@ -162,17 +163,21 @@
             
             <td style="padding:10px;white-space:nowrap">
 
-              {% if report.photo_path %}
-                <button
-                  type="button"
-                  class="resq-media-button"
-                  data-media-type="photo"
-                  data-media-url="{{ url_for('view_report_media', report_id=report.id, media_type='photo') }}"
-                  data-report-id="{{ report.id }}"
-                >
-                  📷 Photo
-                </button>
-              {% endif %}
+              
+                        {% set photos = report.photo_paths|default([report.photo_path] if report.photo_path else []) %}
+
+                        {% for photo in photos %}
+                          <button
+                            type="button"
+                            class="resq-media-button"
+                            data-media-type="photo"
+                            data-media-url="{{ url_for('view_report_media', report_id=report.id, media_type='photo', index=loop.index0) }}"
+                            data-report-id="{{ report.id }}"
+                          >
+                            📷 Photo {{ loop.index }}
+                          </button>
+                        {% endfor %}
+
 
               {% if report.video_path %}
                 <button
@@ -193,7 +198,28 @@
               {% endif %}
 
             </td>
+<td style="padding:10px;white-space:nowrap">
 
+    <a
+        href="{{ url_for(
+            'emergency_report_pdf',
+            report_id=report.id
+        ) }}"
+        style="
+            display:inline-block;
+            background:#1769E8;
+            color:white;
+            padding:8px 12px;
+            border-radius:7px;
+            text-decoration:none;
+            font-size:12px;
+            font-weight:600;
+        "
+    >
+        Download PDF
+    </a>
+
+</td>
 
           </tr>
 

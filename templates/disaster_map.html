@@ -9,6 +9,41 @@
 
   <div id="pred-map" style="height:100%"></div>
 
+<!-- 2027 PREDICTION DATE SELECTOR -->
+<aside class="float-card"
+       id="date-control"
+       style="top:16px;left:260px;width:260px;z-index:1000">
+
+    <strong>2027 Flood Prediction</strong>
+
+    <p style="font-size:12px;color:#64748B;margin-bottom:6px">
+        Select a date to view district risk predictions
+    </p>
+
+    <input
+        type="date"
+        id="prediction-date"
+        min="2027-01-01"
+        max="2027-12-31"
+        value="{{ selected_date }}"
+        style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px"
+    >
+
+    <button
+        type="button"
+        id="search-prediction"
+        style="width:100%;margin-top:10px;padding:10px;background:#2563EB;color:white;border:0;border-radius:8px;cursor:pointer;font-weight:600"
+    >
+        Search Prediction
+    </button>
+
+    <p id="prediction-status"
+       style="font-size:12px;color:#64748B;margin-top:8px">
+        Select a date and search
+    </p>
+
+</aside>
+
   <!-- LEFT CONTROL PANEL -->
   <aside class="float-card" style="top:16px;left:16px;width:220px">
 
@@ -156,11 +191,54 @@
 
 <script>
 
-  // --------------------------------------------------
-  // EXISTING ML PREDICTION MAP
-  // --------------------------------------------------
+ 
+// ==========================================
+// RANDOM FOREST PREDICTION MAP
+// ==========================================
 
-  const mapApi = createResqMap("pred-map", {
+function updatePredictionDetails(item) {
+
+    if (!item) return;
+
+    document.getElementById("d-location").textContent =
+        item.location;
+
+    const riskElement = document.getElementById("d-risk");
+
+    riskElement.textContent =
+        item.risk_level + " Flood Risk";
+
+    riskElement.style.color =
+        item.color || (
+            item.risk_level === "High" ? "#EF4444" :
+            item.risk_level === "Medium" ? "#F59E0B" :
+            "#16A34A"
+        );
+
+    const probability = Number(item.probability);
+
+    document.getElementById("d-prob").textContent =
+        Number.isFinite(probability)
+            ? (probability * 100).toFixed(2) + "%"
+            : "Not available";
+
+    document.getElementById("d-date").textContent =
+        item.expected_date || item.prediction_date;
+
+    const resources = item.recommended_resources || {};
+
+    document.getElementById("d-res").innerHTML = `
+        <li>${resources.boats ?? 0} Boats</li>
+        <li>${resources.food_packs ?? 0} Food Packs</li>
+        <li>${resources.volunteers ?? 0} Volunteers</li>
+    `;
+}
+
+
+let selectedPredictionId = {{ selected.id|tojson }};
+
+
+const mapApi = createResqMap("pred-map", {
 
     center: {{ center|tojson }},
 
@@ -174,27 +252,134 @@
 
     onSelect(item) {
 
-      document.getElementById("d-location").textContent =
-        item.location;
+        selectedPredictionId = item.id;
 
-      document.getElementById("d-risk").textContent =
-        item.risk_level + " Flood Risk";
+        updatePredictionDetails(item);
 
-      document.getElementById("d-prob").textContent =
-        Math.round(item.probability * 100) + "%";
-
-      document.getElementById("d-date").textContent =
-        item.expected_date;
-
-      const resources = item.recommended_resources || {};
-
-      document.getElementById("d-res").innerHTML = `
-        <li>${resources.boats ?? 0} Boats</li>
-        <li>${resources.food_packs ?? 0} Food Packs</li>
-        <li>${resources.volunteers ?? 0} Volunteers</li>
-      `;
     }
-  });
+
+});
+
+
+// ==========================================
+// SEARCH PREDICTIONS BY SELECTED DATE
+// ==========================================
+
+const dateInput =
+    document.getElementById("prediction-date");
+
+const searchButton =
+    document.getElementById("search-prediction");
+
+const predictionStatus =
+    document.getElementById("prediction-status");
+
+
+searchButton.addEventListener("click", async function () {
+
+    const selectedDate = dateInput.value;
+
+    if (!selectedDate) {
+
+        predictionStatus.textContent =
+            "Please select a prediction date.";
+
+        return;
+
+    }
+
+    if (
+        selectedDate < "2027-01-01" ||
+        selectedDate > "2027-12-31"
+    ) {
+
+        predictionStatus.textContent =
+            "Please select a date within 2027.";
+
+        return;
+
+    }
+
+    searchButton.disabled = true;
+
+    searchButton.textContent = "Loading...";
+
+    predictionStatus.textContent =
+        "Loading flood predictions...";
+
+    try {
+
+        const response = await fetch(
+            `/api/predictions?date=${encodeURIComponent(selectedDate)}`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.error || "Unable to load predictions."
+            );
+
+        }
+
+        const predictions = data.predictions || [];
+
+        if (predictions.length === 0) {
+
+            throw new Error(
+                "No prediction results found for this date."
+            );
+
+        }
+
+        // Replace prediction markers and heatmap.
+        mapApi.updatePredictions(predictions);
+
+        // Preserve the previously selected district.
+        let selectedItem = predictions.find(
+            item => item.id === selectedPredictionId
+        );
+
+        if (!selectedItem) {
+            selectedItem = predictions[0];
+        }
+
+        selectedPredictionId = selectedItem.id;
+
+        // Update right-side details panel.
+        updatePredictionDetails(selectedItem);
+
+        // Update browser URL without reloading.
+        const newUrl = new URL(window.location.href);
+
+        newUrl.searchParams.set("date", selectedDate);
+
+        newUrl.searchParams.set("id", selectedItem.id);
+
+        window.history.replaceState({}, "", newUrl);
+
+        predictionStatus.textContent =
+            `${predictions.length} districts loaded for ${selectedDate}`;
+
+    } catch (error) {
+
+        console.error("Prediction error:", error);
+
+        predictionStatus.textContent =
+            error.message;
+
+    } finally {
+
+        searchButton.disabled = false;
+
+        searchButton.textContent =
+            "Search Prediction";
+
+    }
+
+});
+
 
 
   // --------------------------------------------------

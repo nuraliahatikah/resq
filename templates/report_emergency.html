@@ -125,16 +125,42 @@
     <div style="height:14px"></div>
 
 
-    <!-- PHOTO -->
-    <label class="field">
+    
+<!-- PHOTO UPLOAD: MAXIMUM 5 PHOTOS -->
+<label class="field">
 
-      Upload Photo
+  Upload Photos (Maximum 5)
 
-      <input
-        type="file"
-        name="photo"
-        accept="image/jpeg,image/png,image/webp"
-      />
+  <input
+    type="file"
+    id="photo"
+    name="photo"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+  />
+
+  <small id="photo-count" style="color:#64748B">
+    You can upload up to 5 photos (JPG, JPEG, PNG, WEBP).
+  </small>
+
+</label>
+
+<script>
+document.getElementById("photo").addEventListener("change", function () {
+    const count = this.files.length;
+    const countLabel = document.getElementById("photo-count");
+
+    if (count > 5) {
+        alert("You can only upload a maximum of 5 photos.");
+        this.value = "";
+        countLabel.textContent = "You can upload up to 5 photos.";
+        return;
+    }
+
+    countLabel.textContent = count + " of 5 photos selected.";
+});
+</script>
+
 
     </label>
 

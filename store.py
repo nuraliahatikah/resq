@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from copy import deepcopy
 from datetime import datetime
 from uuid import uuid4
@@ -32,6 +34,23 @@ from models import (
 
 def _now_label() -> str:
     return datetime.now().strftime("%d %B %Y, %I:%M %p")
+
+
+def parse_photo_paths(photo_path):
+    if not photo_path:
+        return []
+
+    try:
+        paths = json.loads(photo_path)
+
+        if isinstance(paths, list):
+            return paths
+
+    except (json.JSONDecodeError, TypeError):
+        pass
+
+    # Backward compatibility with older single-photo reports
+    return [photo_path]
 
 
 class AppStore:
@@ -281,6 +300,7 @@ class AppStore:
                 "disaster_type": report_db.disaster_type,
                 "description": report_db.description,
                 "photo_path": report_db.photo_path,
+                "photo_paths": parse_photo_paths(report_db.photo_path),
                 "video_path": report_db.video_path,
                 "latitude": report_db.latitude,
                 "longitude": report_db.longitude,
@@ -332,6 +352,7 @@ class AppStore:
                     "disaster_type": report.disaster_type,
                     "description": report.description,
                     "photo_path": report.photo_path,
+                    "photo_paths": parse_photo_paths(report.photo_path),
                     "video_path": report.video_path,
                     "latitude": report.latitude,
                     "longitude": report.longitude,

@@ -26,9 +26,7 @@
       <select id="category-filter"
               style="padding:11px;border:1px solid #ddd;border-radius:8px">
         <option value="all">All Assistance</option>
-        <option value="shelter">Emergency Shelters</option>
         <option value="hospital">Hospitals</option>
-        <option value="ngo">NGO Assistance</option>
         <option value="mission">Volunteer Missions</option>
       </select>
     </div>
@@ -76,6 +74,9 @@ const markers = L.layerGroup().addTo(assistanceMap);
 
 let allLocations = [];
 let userPosition = null;
+let userMarker = null;
+let userAccuracyCircle = null;
+let locationWatchId = null;
 
 const colors = {
   shelter: "#2563EB",
@@ -390,37 +391,203 @@ async function loadNearbyFacilities(lat, lon) {
   }
 }
 
-document.getElementById("locate-btn")
-  .addEventListener("click", () => {
+
+// ========================================
+// RESQ: AUTOMATIC CURRENT DEVICE LOCATION
+// Supports desktop, laptop and mobile
+// ========================================
+
+const locateButton = document.getElementById("locate-btn");
+const locationStatus = document.getElementById("location-status");
+
+locateButton.addEventListener("click", () => {
 
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser.");
-      return;
+        locationStatus.textContent =
+            "Your browser does not support location detection.";
+        return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      position => {
+    // Browser geolocation requires a secure context.
+    // localhost is permitted for local development.
+    if (!window.isSecureContext) {
+        locationStatus.textContent =
+            "Location detection requires HTTPS. Open RESQ using a secure connection.";
+        return;
+    }
+
+    if (locationWatchId !== null) {
+        navigator.geolocation.clearWatch(locationWatchId);
+        locationWatchId = null;
+    }
+
+    locateButton.disabled = true;
+    locateButton.textContent = "Detecting Location...";
+
+    locationStatus.textContent =
+        "Requesting your device location. Please wait...";
+
+    let bestPosition = null;
+    let finished = false;
+
+    const finishDetection = (position, message) => {
+
+        if (finished) return;
+
+        finished = true;
+
+        if (locationWatchId !== null) {
+            navigator.geolocation.clearWatch(locationWatchId);
+            locationWatchId = null;
+        }
+
+        locateButton.disabled = false;
+        locateButton.textContent = "Use My Current Location";
+
+        if (!position) {
+            locationStatus.textContent = message;
+            return;
+        }
+
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
+        const accuracy = position.coords.accuracy;
 
         userPosition = [lat, lon];
 
-        assistanceMap.setView(userPosition, 13);
+        console.log("RESQ Current Location:", {
+            latitude: lat,
+            longitude: lon,
+            accuracy: accuracy,
+            deviceTimestamp: position.timestamp
+        });
 
-        L.marker(userPosition)
-          .addTo(assistanceMap)
-          .bindPopup("Your Current Location")
-          .openPopup();
+        // Remove previous user marker
+        if (userMarker) {
+            assistanceMap.removeLayer(userMarker);
+        }
 
+        if (userAccuracyCircle) {
+            assistanceMap.removeLayer(userAccuracyCircle);
+        }
+
+        // Move map to actual detected coordinates
+        assistanceMap.setView(userPosition, 15);
+
+        // Display current location
+        userMarker = L.marker(userPosition)
+            .addTo(assistanceMap)
+            .bindPopup(
+                "<b>Your Current Location</b><br>" +
+                "Accuracy: " + Math.round(accuracy) + " metres"
+            )
+            .openPopup();
+
+        // Display GPS accuracy radius
+        userAccuracyCircle = L.circle(userPosition, {
+            radius: accuracy,
+            color: "#2563eb",
+            fillColor: "#3b82f6",
+            fillOpacity: 0.10,
+            weight: 2
+        }).addTo(assistanceMap);
+
+        if (accuracy > 5000) {
+
+            locationStatus.textContent =
+                "Location detected, but accuracy is too low (" +
+                Math.round(accuracy) +
+                " metres). Please move outdoors or enable device location services.";
+
+            return;
+        }
+
+        locationStatus.textContent = message +
+            " Accuracy: approximately " +
+            Math.round(accuracy) + " metres.";
+
+        // Load nearby hospitals, clinics and NGO facilities
         loadNearbyFacilities(lat, lon);
-      },
-      () => {
-        document.getElementById("location-status")
-          .textContent =
-          "Location permission denied. Please enable location access.";
-      }
+    };
+
+    // Continuously request updated location readings
+    locationWatchId = navigator.geolocation.watchPosition(
+
+        position => {
+
+            console.log(
+                "GPS reading accuracy:",
+                position.coords.accuracy
+            );
+
+            if (
+                !bestPosition ||
+                position.coords.accuracy < bestPosition.coords.accuracy
+            ) {
+                bestPosition = position;
+            }
+
+            // Stop when a reasonably accurate reading is available
+            if (position.coords.accuracy <= 100) {
+
+                finishDetection(
+                    position,
+                    "Accurate device location detected successfully."
+                );
+            }
+        },
+
+        error => {
+
+            let message = "Unable to detect your current location.";
+
+            if (error.code === 1) {
+                message =
+                    "Location permission denied. Please allow location access.";
+            } else if (error.code === 2) {
+                message =
+                    "Device location is unavailable. Check GPS and location services.";
+            } else if (error.code === 3) {
+                message =
+                    "Location request timed out. Please try again.";
+            }
+
+            finishDetection(bestPosition, message);
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 30000,
+            maximumAge: 0
+        }
     );
-  });
+
+    // After 25 seconds, use the best available reading
+    // only if it is within the 5 km accuracy threshold.
+    setTimeout(() => {
+
+        if (finished) return;
+
+        if (bestPosition && bestPosition.coords.accuracy <= 5000) {
+
+            finishDetection(
+                bestPosition,
+                "Best available device location detected."
+            );
+
+        } else {
+
+            finishDetection(
+                null,
+                "Unable to obtain a sufficiently accurate location. Please enable GPS or location services and try again."
+            );
+        }
+
+    }, 25000);
+
+});
+
+
 
 document.getElementById("category-filter")
   .addEventListener("change", showLocations);

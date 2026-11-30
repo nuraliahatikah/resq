@@ -1,5 +1,6 @@
 ﻿from __future__ import annotations
 
+import json
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -9,6 +10,8 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.platypus import Image as RLImage
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
@@ -295,43 +298,59 @@ def logout():
     return redirect(url_for("login"))
 
 
+
 @app.route("/disaster-map")
 def disaster_map():
-    selected_id = request.args.get("id", "kuala-lumpur")
-    selected = get_prediction_by_id(selected_id) or get_predictions()[0]
+    selected_date = request.args.get(
+        "date", "2027-01-01"
+    )
 
-    # Get real emergency reports from PostgreSQL
+    try:
+        predictions = get_predictions(selected_date)
+    except (ValueError, TypeError):
+        selected_date = "2027-01-01"
+        predictions = get_predictions(selected_date)
+
+    selected_id = request.args.get(
+        "id", "kuala-lumpur"
+    )
+
+    selected = get_prediction_by_id(
+        selected_id, selected_date
+    )
+
+    if selected is None and predictions:
+        selected = predictions[0]
+
     emergency_reports = store.get_database_reports()
 
     return render_template(
         "disaster_map.html",
-        predictions=get_predictions(),
+        predictions=predictions,
         emergency_reports=emergency_reports,
         places=PLACES,
         selected=selected,
+        selected_date=selected_date,
         center=MALAYSIA_CENTER,
         current="map",
     )
 
 @app.route("/nearby-assistance")
 def nearby_assistance():
+
     if "user_id" not in session:
         return redirect(url_for("login"))
 
-    role = session.get("role")
-
-    if role not in {"ngo", "volunteer"}:
-        return redirect(url_for("login"))
+    if session.get("role") not in {"ngo", "volunteer"}:
+        flash("You are not authorized to access this page.")
+        return redirect(url_for("dashboard"))
 
     return render_template(
         "nearby_assistance.html",
         places=PLACES,
         center=MALAYSIA_CENTER,
-        active="nearby",
-        current="nearby",
-        layout="ngo" if role == "ngo" else "volunteer",
+        current="nearby"
     )
-
 
 @app.route("/api/nearby-assistance/missions")
 def nearby_assistance_missions():
@@ -478,6 +497,7 @@ def uploaded_report_file(filename):
     )
 
 
+
 @app.route("/dashboard/reports/<int:report_id>/media/<media_type>")
 def view_report_media(report_id, media_type):
 
@@ -488,11 +508,9 @@ def view_report_media(report_id, media_type):
     if session.get("role") != "ngo":
         abort(403)
 
-    # Only allow photo or video
     if media_type not in {"photo", "video"}:
         abort(404)
 
-    # Retrieve the actual emergency report from PostgreSQL
     with SessionLocal() as db:
 
         report = db.get(ReportEmergency, report_id)
@@ -500,24 +518,294 @@ def view_report_media(report_id, media_type):
         if not report:
             abort(404)
 
-        # Get the correct media filename
-        filename = (
-            report.photo_path
-            if media_type == "photo"
-            else report.video_path
-        )
+        # Get the requested photo or video
+        if media_type == "photo":
+
+            photo_paths = []
+
+            if report.photo_path:
+                try:
+                    stored_photos = json.loads(report.photo_path)
+
+                    if isinstance(stored_photos, list):
+                        photo_paths = stored_photos
+                    else:
+                        photo_paths = [report.photo_path]
+
+                except (json.JSONDecodeError, TypeError):
+                    # Support older single-photo records
+                    photo_paths = [report.photo_path]
+
+            photo_index = request.args.get(
+                "index", 0, type=int
+            )
+
+            if photo_index < 0 or photo_index >= len(photo_paths):
+                abort(404)
+
+            filename = photo_paths[photo_index]
+
+        else:
+            filename = report.video_path
 
         if not filename:
             abort(404)
 
-        # Only serve files from the report upload directory
-        upload_folder = app.config["UPLOAD_FOLDER"]
-
+        # Serve the requested media file
         return send_from_directory(
-            upload_folder,
+            app.config["UPLOAD_FOLDER"],
             filename,
             as_attachment=False,
         )
+
+
+@app.route("/dashboard/reports/<int:report_id>/pdf")
+def emergency_report_pdf(report_id):
+
+    # Require login
+    if "user_id" not in session:
+        abort(401)
+
+    # NGO/Admin authorization
+    if session.get("role") not in {"ngo", "admin"}:
+        abort(403)
+
+    # Retrieve report from PostgreSQL
+    with SessionLocal() as db:
+        report = db.get(ReportEmergency, report_id)
+
+        if not report:
+            abort(404)
+
+        report_data = {
+            "id": report.id,
+            "full_name": report.full_name,
+            "phone": report.phone,
+            "location": report.location,
+            "disaster_type": report.disaster_type,
+            "description": report.description,
+            "photo_path": report.photo_path,
+            "video_path": report.video_path,
+            "latitude": report.latitude,
+            "longitude": report.longitude,
+            "status": report.status,
+            "created_at": report.created_at,
+        }
+
+    # Create PDF in memory
+    buffer = BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=16 * mm,
+        leftMargin=16 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title=f"RESQ Emergency Report #{report_id}",
+    )
+
+    styles = getSampleStyleSheet()
+
+    styles.add(ParagraphStyle(
+        name="EmergencyTitle",
+        parent=styles["Title"],
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#1769E8"),
+        spaceAfter=8,
+    ))
+
+    styles.add(ParagraphStyle(
+        name="EmergencySection",
+        parent=styles["Heading2"],
+        textColor=colors.HexColor("#1769E8"),
+        spaceBefore=12,
+        spaceAfter=8,
+    ))
+
+    def safe_text(value):
+        return escape(str(value if value is not None else "Not provided"))
+
+    story = [
+        Paragraph("RESQ", styles["EmergencyTitle"]),
+        Paragraph(
+            "Emergency Incident Report",
+            styles["Heading2"],
+        ),
+        Paragraph(
+            f"Report Reference: #{report_data['id']}",
+            styles["BodyText"],
+        ),
+        Spacer(1, 8 * mm),
+    ]
+
+    # Report information
+    details = [
+        ["Report ID", f"#{report_data['id']}"],
+        ["Reporter Name", report_data["full_name"]],
+        ["Phone Number", report_data["phone"]],
+        ["Location", report_data["location"]],
+        ["Disaster Type", report_data["disaster_type"]],
+        ["Description", report_data["description"]],
+        ["Latitude", report_data["latitude"]],
+        ["Longitude", report_data["longitude"]],
+        ["Status", report_data["status"]],
+        [
+            "Submission Date",
+            report_data["created_at"].strftime(
+                "%d %B %Y, %I:%M %p"
+            ) if report_data["created_at"]
+            else "Not available",
+        ],
+    ]
+
+    details_table = Table(
+        [
+            [
+                Paragraph(
+                    f"<b>{safe_text(label)}</b>",
+                    styles["BodyText"],
+                ),
+                Paragraph(
+                    safe_text(value),
+                    styles["BodyText"],
+                ),
+            ]
+            for label, value in details
+        ],
+        colWidths=[42 * mm, 130 * mm],
+    )
+
+    details_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1),
+         colors.HexColor("#EFF6FF")),
+        ("GRID", (0, 0), (-1, -1),
+         0.5, colors.HexColor("#CBD5E1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+    ]))
+
+    story.append(details_table)
+
+    # Uploaded video reference
+    if report_data["video_path"]:
+        story.extend([
+            Spacer(1, 5 * mm),
+            Paragraph(
+                "<b>Uploaded Video:</b> "
+                + safe_text(report_data["video_path"]),
+                styles["BodyText"],
+            ),
+        ])
+
+    # Retrieve all uploaded photos
+    photo_paths = []
+
+    if report_data["photo_path"]:
+        try:
+            stored_photos = json.loads(
+                report_data["photo_path"]
+            )
+
+            if isinstance(stored_photos, list):
+                photo_paths = stored_photos
+            else:
+                photo_paths = [report_data["photo_path"]]
+
+        except (json.JSONDecodeError, TypeError):
+            # Older single-photo records
+            photo_paths = [report_data["photo_path"]]
+
+    story.extend([
+        Spacer(1, 10 * mm),
+        Paragraph(
+            "Photographic Evidence",
+            styles["EmergencySection"],
+        ),
+    ])
+
+    if not photo_paths:
+        story.append(
+            Paragraph(
+                "No photos were uploaded for this report.",
+                styles["BodyText"],
+            )
+        )
+
+    # Embed every photo in the PDF
+    for index, filename in enumerate(photo_paths, start=1):
+
+        # Prevent directory traversal
+        filename = os.path.basename(filename)
+
+        photo_file = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            filename,
+        )
+
+        if not os.path.isfile(photo_file):
+            story.append(
+                Paragraph(
+                    f"Photo {index}: File unavailable",
+                    styles["BodyText"],
+                )
+            )
+            continue
+
+        try:
+            image_reader = ImageReader(photo_file)
+            image_width, image_height = image_reader.getSize()
+
+            max_width = 170 * mm
+            max_height = 220 * mm
+
+            scale = min(
+                max_width / image_width,
+                max_height / image_height,
+                1,
+            )
+
+            display_width = image_width * scale
+            display_height = image_height * scale
+
+            story.extend([
+                Spacer(1, 4 * mm),
+                Paragraph(
+                    f"Photo {index} of {len(photo_paths)}",
+                    styles["Heading3"],
+                ),
+                RLImage(
+                    photo_file,
+                    width=display_width,
+                    height=display_height,
+                ),
+                Spacer(1, 8 * mm),
+            ])
+
+        except Exception:
+            story.append(
+                Paragraph(
+                    f"Photo {index}: Unable to embed image.",
+                    styles["BodyText"],
+                )
+            )
+
+    # Generate PDF
+    doc.build(story)
+
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=(
+            f"RESQ_Emergency_Report_{report_id}.pdf"
+        ),
+    )
 
 
 @app.route("/report-emergency", methods=["GET", "POST"])
@@ -562,31 +850,51 @@ def report_emergency():
             }
         )
 
-        # Get uploaded files
-        photo = request.files.get("photo")
+        
+
+        # -------------------------
+        # GET UPLOADED FILES
+        # -------------------------
+        photo_files = request.files.getlist("photo")
         video = request.files.get("video")
 
+        photo_paths = []
         photo_path = None
         video_path = None
 
         # -------------------------
-        # PHOTO UPLOAD
+        # PHOTO UPLOAD - MAXIMUM 5
         # -------------------------
-        if photo and photo.filename:
-            filename = secure_filename(photo.filename)
+        selected_photos = [
+            photo for photo in photo_files
+            if photo and photo.filename
+        ]
 
-            extension = (
-                filename.rsplit(".", 1)[-1].lower()
-                if "." in filename
-                else ""
-            )
+        if len(selected_photos) > 5:
+            error = "You can upload a maximum of 5 photos."
 
-            if extension not in ALLOWED_PHOTOS:
-                error = (
-                    "Invalid photo format. "
-                    "Use JPG, JPEG, PNG or WEBP."
+        # Validate all photos first
+        if not error:
+            for photo in selected_photos:
+                filename = secure_filename(photo.filename)
+                extension = (
+                    filename.rsplit(".", 1)[-1].lower()
+                    if "." in filename else ""
                 )
-            else:
+
+                if extension not in ALLOWED_PHOTOS:
+                    error = (
+                        "Invalid photo format. "
+                        "Use JPG, JPEG, PNG or WEBP."
+                    )
+                    break
+
+        # Save photos
+        if not error:
+            for photo in selected_photos:
+                filename = secure_filename(photo.filename)
+                extension = filename.rsplit(".", 1)[-1].lower()
+
                 photo_filename = (
                     f"photo_{os.urandom(8).hex()}.{extension}"
                 )
@@ -594,11 +902,16 @@ def report_emergency():
                 photo.save(
                     os.path.join(
                         app.config["UPLOAD_FOLDER"],
-                        photo_filename,
+                        photo_filename
                     )
                 )
 
-                photo_path = photo_filename
+                photo_paths.append(photo_filename)
+
+            photo_path = (
+                json.dumps(photo_paths)
+                if photo_paths else None
+            )
 
         # -------------------------
         # VIDEO UPLOAD
@@ -608,8 +921,7 @@ def report_emergency():
 
             extension = (
                 filename.rsplit(".", 1)[-1].lower()
-                if "." in filename
-                else ""
+                if "." in filename else ""
             )
 
             if extension not in ALLOWED_VIDEOS:
@@ -625,7 +937,7 @@ def report_emergency():
                 video.save(
                     os.path.join(
                         app.config["UPLOAD_FOLDER"],
-                        video_filename,
+                        video_filename
                     )
                 )
 
@@ -634,14 +946,12 @@ def report_emergency():
         # -------------------------
         # REQUIRED FIELD VALIDATION
         # -------------------------
-        if not all(
-            [
-                form["full_name"],
-                form["phone"],
-                form["location"],
-                form["description"],
-            ]
-        ):
+        if not all([
+            form["full_name"],
+            form["phone"],
+            form["location"],
+            form["description"],
+        ]):
             error = "Please complete all required fields."
 
         # -------------------------
@@ -676,6 +986,7 @@ def report_emergency():
             return redirect(
                 url_for("report_emergency")
             )
+
 
     return render_template(
         "report_emergency.html",
@@ -2021,15 +2332,30 @@ def about():
     return render_template("about.html", current="about")
 
 
+
 @app.route("/api/predictions")
 def api_predictions():
-    return jsonify(
-        {
-            "predictions": get_predictions(),
-            "places": PLACES,
-            "center": MALAYSIA_CENTER,
-        }
+    selected_date = request.args.get(
+        "date", "2027-01-01"
     )
+
+    try:
+        predictions = get_predictions(selected_date)
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "Invalid date. Select a date in 2027."
+        }), 400
+
+    return jsonify({
+        "predictions": predictions,
+        "places": PLACES,
+        "center": MALAYSIA_CENTER,
+        "selected_date": selected_date,
+        "forecast_type": (
+            "Historical monthly baseline scenario (2020-2025)"
+        ),
+    })
+
 
 
 if __name__ == "__main__":
