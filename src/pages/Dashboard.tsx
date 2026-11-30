@@ -54,7 +54,7 @@ export default function Dashboard() {
           tone="bg-[#FEE2E2] text-[#DC2626]"
         />
         <Metric
-          label="Resource Requests"
+          label="Stock Requests"
           value={23 + resourceRequests.length}
           hint="+5 today"
           icon={<Package className="h-4 w-4" />}
@@ -89,7 +89,7 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Resource Distribution">
+        <ChartCard title="Stock Distribution">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={resourceDistribution}>
               <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" />

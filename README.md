@@ -21,7 +21,7 @@ Open http://127.0.0.1:5000
 - `/report-emergency` Emergency report
 - `/volunteer` Volunteer missions
 - `/dashboard` NGO dashboard
-- `/resources` Resource inventory
+- `/resources` Stock inventory
 - `/notifications` Alerts
 - `/profile` Profile
 - `/about` About Us

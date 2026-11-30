@@ -23,7 +23,7 @@ const ngoLinks = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/notifications', label: 'Reports', icon: FileText },
   { to: '/disaster-map', label: 'Prediction Map', icon: Map },
-  { to: '/resources', label: 'Resources', icon: Package },
+  { to: '/resources', label: 'Stocks', icon: Package },
   { to: '/volunteer', label: 'Volunteers', icon: Users },
   { to: '/notifications', label: 'Messages', icon: Bell, key: 'messages' },
   { to: '/profile', label: 'Settings', icon: Settings },

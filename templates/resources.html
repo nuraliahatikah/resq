@@ -1,6 +1,6 @@
 ﻿
 {% extends "dashboard_layout.html" %}
-{% block title %}Resource Inventory | RESQ{% endblock %}
+{% block title %}Stock Inventory | RESQ{% endblock %}
 
 {% block content %}
 <style>
@@ -197,13 +197,9 @@
     .inv-header h1 { font-size:23px; }
   }
 </style>
-{{ "{:,}".format(total_available | int) }}
-{{ "{:,}".format(total_in_use | int) }}
-{{ "{:,}".format(total_reserved | int) }}
-
 <div class="inv-header">
   <div>
-    <h1>Resource Inventory</h1>
+    <h1>Stock Inventory</h1>
     <div class="inv-muted">
       Monitor relief supplies and manage stock for disaster response.
     </div>
@@ -212,7 +208,7 @@
   <button class="inv-button"
           type="button"
           onclick="document.getElementById('request-panel').scrollIntoView({behavior:'smooth'})">
-    ï¼‹ Request Resources
+    + Request Stock
   </button>
 </div>
 
@@ -243,7 +239,7 @@
     <table class="inv-table">
       <thead>
         <tr>
-          <th>Resource</th>
+          <th>Stock</th>
           <th>Available</th>
           <th>In Use</th>
           <th>Reserved</th>
@@ -302,7 +298,7 @@
               </form>
 
               <form method="POST"
-                    onsubmit="return confirm('Delete this resource from inventory?');"
+                    onsubmit="return confirm('Delete this stock from inventory?');"
                     style="margin-top:8px">
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="item_id" value="{{ row.id }}">
@@ -326,14 +322,14 @@
 </div>
 
 <div class="inv-panel">
-  <h2>ï¼‹ Add Resource</h2>
+  <h2>+ Add Stock</h2>
 
   <form method="POST">
     <input type="hidden" name="action" value="add">
 
     <div class="inv-grid">
       <div class="inv-field">
-        <label>Resource Name</label>
+        <label>Stock Name</label>
         <input type="text" name="item"
                placeholder="e.g. Emergency Food Packs"
                maxlength="255" required>
@@ -359,22 +355,22 @@
     </div>
 
     <button class="inv-button" type="submit" style="margin-top:18px">
-      Add to Inventory
+      Add Stock
     </button>
   </form>
 </div>
 
 <div class="inv-panel" id="request-panel">
-  <h2>Request More Resources</h2>
+  <h2>Request Stock</h2>
 
   <form method="POST">
     <input type="hidden" name="action" value="request">
 
     <div class="inv-grid">
       <div class="inv-field">
-        <label>Resource</label>
+        <label>Stock</label>
         <select name="item" required>
-    <option value="">Select Resource</option>
+    <option value="">Select Stock</option>
 
     {% for resource in resource_options %}
     <option value="{{ resource }}">{{ resource }}</option>
@@ -405,7 +401,7 @@
 
 <div class="inv-panel">
 
-    <h2>Recent Resource Requests</h2>
+    <h2>Recent Stock Requests</h2>
 
     <div class="inv-table-wrap">
 
@@ -414,7 +410,7 @@
             <thead>
                 <tr>
                     <th>Requesting NGO</th>
-                    <th>Resource</th>
+                    <th>Stock</th>
                     <th>Quantity</th>
                     <th>Reason</th>
                     <th>Supplying NGO</th>
@@ -448,7 +444,7 @@
 
                     <td>
                         {% if item.created_at %}
-                            {{ item.created_at.strftime('%d %B %Y, %I:%M %p') }}
+                            {{ format_malaysia(item.created_at, '%d %B %Y, %I:%M %p') }}
                         {% else %}
                             -
                         {% endif %}
@@ -468,7 +464,7 @@
 
                     <td>
 
-                        {% if item.status == 'Pending' and not item.is_own_request %}
+                        {% if item.status == 'Pending' and item.can_respond %}
 
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
 
@@ -517,7 +513,14 @@
                         {% elif item.is_own_request and item.status == 'Pending' %}
 
                             <span class="inv-muted">
-                                Awaiting response
+                                Your Organization does not have this stock
+                            </span>
+
+                        {% elif item.status == 'Pending' %}
+
+                            <span class="inv-muted">
+                                Only the requesting Organization can respond,
+                                and it must own this stock
                             </span>
 
                         {% else %}
@@ -536,7 +539,7 @@
 
                 <tr>
                     <td colspan="8" class="inv-empty">
-                        No resource requests found.
+                        No stock requests found.
                     </td>
                 </tr>
 

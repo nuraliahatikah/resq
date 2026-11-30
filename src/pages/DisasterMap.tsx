@@ -70,7 +70,7 @@ export default function DisasterMap() {
         <p className="text-[13px] font-semibold">{Math.round(selected.probability * 100)}%</p>
         <p className="mt-3 text-[11px] text-[#64748B]">Expected Date:</p>
         <p className="text-[13px] font-medium">{selected.expectedDate}</p>
-        <p className="mt-3 text-[11px] text-[#64748B]">Recommended Resources:</p>
+        <p className="mt-3 text-[11px] text-[#64748B]">Recommended Stocks:</p>
         <ul className="mt-1 space-y-1 text-[12px] text-[#334155]">
           <li>• {selected.recommendedResources.boats} Boats</li>
           <li>• {selected.recommendedResources.foodPacks} Food Packs</li>

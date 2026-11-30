@@ -226,7 +226,7 @@ export const seedNotifications: AppNotification[] = [
   {
     id: 'n3',
     kind: 'resource',
-    title: 'Resource Request Approved',
+    title: 'Stock Request Approved',
     location: 'NGO Malaysia Warehouse',
     date: '22 July 2026',
     time: '09:20 AM',

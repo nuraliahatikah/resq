@@ -55,7 +55,7 @@
       {% elif logged_in and role == 'ngo' %}
         <a href="{{ url_for('dashboard') }}">Dashboard</a>
         <a href="{{ url_for('volunteer') }}">Mission Management</a>
-        <a href="{{ url_for('resources') }}">Resources</a>
+        <a href="{{ url_for('resources') }}">Stocks</a>
         <a href="{{ url_for('notifications') }}">Notifications</a>
         <a href="{{ url_for('profile') }}">Profile</a>
         <a class="nav-login" href="{{ url_for('logout') }}">Logout</a>
@@ -87,7 +87,7 @@
     {% elif logged_in and role == 'ngo' %}
       <p><a href="{{ url_for('dashboard') }}">Dashboard</a></p>
       <p><a href="{{ url_for('volunteer') }}">Mission Management</a></p>
-      <p><a href="{{ url_for('resources') }}">Resources</a></p>
+      <p><a href="{{ url_for('resources') }}">Stocks</a></p>
       <p><a href="{{ url_for('notifications') }}">Notifications</a></p>
       <p><a href="{{ url_for('profile') }}">Profile</a></p>
       <p><a href="{{ url_for('logout') }}">Logout</a></p>
@@ -108,7 +108,7 @@
   {% if variant == 'ngo' %}
     <a class="{{ 'active' if active=='dashboard' else '' }}" href="{{ url_for('dashboard') }}">{{ icon('dash') }} Dashboard</a>
     <a href="{{ url_for('volunteer') }}">{{ icon('users') }} Mission Management</a>
-    <a class="{{ 'active' if active=='resources' else '' }}" href="{{ url_for('resources') }}">{{ icon('box') }} Resources</a>
+    <a class="{{ 'active' if active=='resources' else '' }}" href="{{ url_for('resources') }}">{{ icon('box') }} Stocks</a>
     <a class="{{ 'active' if active=='messages' else '' }}" href="{{ url_for('notifications') }}">{{ icon('bell') }} Notifications</a>
     <a class="{{ 'active' if active=='settings' else '' }}" href="{{ url_for('profile') }}">{{ icon('settings') }} Profile & Settings</a>
     <a href="{{ url_for('disaster_map') }}">{{ icon('map') }} Prediction Map</a>

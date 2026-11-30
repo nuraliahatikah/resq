@@ -55,7 +55,19 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 function nowLabel() {
-  return '22 July 2026, ' + new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })
+  const now = new Date()
+  const date = now.toLocaleDateString('en-MY', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Kuala_Lumpur',
+  })
+  const time = now.toLocaleTimeString('en-MY', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Kuala_Lumpur',
+  })
+  return `${date}, ${time}`
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -183,7 +195,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : row,
         ),
       )
-      showToast('Resource request submitted')
+      showToast('Stock request submitted')
     },
     [showToast],
   )

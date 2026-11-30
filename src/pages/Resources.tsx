@@ -38,8 +38,8 @@ export default function Resources() {
     <div className="flex-1 px-5 py-6 lg:px-8">
       <OrgBadge />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold text-[#101936]">Resource Inventory</h1>
-        <Button onClick={() => setOpen(true)}>Request More Resources</Button>
+        <h1 className="text-[22px] font-semibold text-[#101936]">Stock Inventory</h1>
+        <Button onClick={() => setOpen(true)}>Request Stock</Button>
       </div>
 
       <div className="rounded-xl border border-gray-100 bg-white shadow-sm">
@@ -74,7 +74,7 @@ export default function Resources() {
         </p>
       ) : null}
 
-      <Modal open={open} title="Request More Resources" onClose={() => setOpen(false)}>
+      <Modal open={open} title="Request Stock" onClose={() => setOpen(false)}>
         <div className="space-y-3">
           <label className="block text-[12px] font-medium text-[#334155]">
             Item

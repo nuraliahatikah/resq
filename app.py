@@ -20,8 +20,9 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
+from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import requests
@@ -62,6 +63,7 @@ from data.mock_data import (
 from services.prediction_service import get_prediction_by_id, get_predictions
 from store import store
 from database import SessionLocal
+from resq_time import MALAYSIA_TZ, UTC, format_malaysia
 
 app = Flask(__name__)
 app.secret_key = "resq-malaysia-fyp-secret"
@@ -95,6 +97,7 @@ def inject_globals():
     return {
         "profile": store.profile,
         "user": store.user,
+        "format_malaysia": format_malaysia,
     }
 
 
@@ -103,10 +106,55 @@ def home():
     reports = store.get_database_reports()
     predictions = get_predictions()
 
-    high_risk_count = sum(
-        1 for item in predictions
-        if item.get("risk") == "High"
+    malaysia_today = datetime.now(MALAYSIA_TZ).replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
     )
+    today_start_utc = malaysia_today.astimezone(UTC).replace(tzinfo=None)
+    tomorrow_start_utc = (
+        malaysia_today + timedelta(days=1)
+    ).astimezone(UTC).replace(tzinfo=None)
+
+    with SessionLocal() as db:
+        ngo_count = (
+            db.query(
+                func.count(
+                    func.distinct(func.lower(func.trim(User.organization)))
+                )
+            )
+            .filter(
+                User.role == "ngo",
+                User.organization.is_not(None),
+                func.trim(User.organization) != "",
+            )
+            .scalar()
+            or 0
+        )
+        volunteer_count = (
+            db.query(User).filter(User.role == "volunteer").count()
+        )
+        active_flood_count = (
+            db.query(ReportEmergency)
+            .filter(
+                func.lower(func.trim(ReportEmergency.disaster_type)).in_(
+                    ("flood", "flash flood")
+                ),
+                func.lower(func.trim(ReportEmergency.status)).notin_(
+                    ("resolved", "closed")
+                ),
+            )
+            .count()
+        )
+        reports_today_count = (
+            db.query(ReportEmergency)
+            .filter(
+                ReportEmergency.created_at >= today_start_utc,
+                ReportEmergency.created_at < tomorrow_start_utc,
+            )
+            .count()
+        )
 
     return render_template(
         "home.html",
@@ -114,8 +162,10 @@ def home():
         predictions=predictions,
         places=PLACES,
         reports=reports,
-        reports_count=len(reports),
-        high_risk_count=high_risk_count,
+        reports_count=reports_today_count,
+        active_flood_count=active_flood_count,
+        ngo_count=ngo_count,
+        volunteer_count=volunteer_count,
         center=MALAYSIA_CENTER,
         current="home",
     )
@@ -188,7 +238,7 @@ def register():
                     address=address,
                     organization=organization,
                     role_label=role_label,
-                    created_at=datetime.now(),
+                    created_at=datetime.utcnow(),
                 )
 
                     db.add(new_user)
@@ -652,8 +702,9 @@ def emergency_report_pdf(report_id):
         ["Status", report_data["status"]],
         [
             "Submission Date",
-            report_data["created_at"].strftime(
-                "%d %B %Y, %I:%M %p"
+            format_malaysia(
+                report_data["created_at"],
+                "%d %B %Y, %I:%M %p",
             ) if report_data["created_at"]
             else "Not available",
         ],
@@ -1578,8 +1629,9 @@ def mission_pdf(mission_id):
                 "organization": user.organization or "Not provided",
                 "status": application.status,
                 "applied_at": (
-                    application.applied_at.strftime(
-                        "%d %B %Y, %I:%M %p"
+                    format_malaysia(
+                        application.applied_at,
+                        "%d %B %Y, %I:%M %p",
                     )
                     if application.applied_at else "Not available"
                 ),
@@ -1810,10 +1862,22 @@ def resources():
             return redirect(url_for("login"))
 
         current_organization = (
-        current_user.organization
-        or current_user.full_name
-        or current_user.email
-    )
+            current_user.organization
+            or current_user.full_name
+            or current_user.email
+        )
+        organization_key = (current_user.organization or "").strip().lower()
+        organization_user_ids = (
+            db.query(User.id)
+            .filter(
+                User.role == "ngo",
+                func.lower(func.trim(User.organization)) == organization_key,
+            )
+            .all()
+            if organization_key
+            else [(user_id,)]
+        )
+        organization_user_ids = [row[0] for row in organization_user_ids]
 
         # Only the first NGO to access the new inventory system
         # will receive existing unassigned inventory records.
@@ -1863,19 +1927,19 @@ def resources():
                     return redirect(url_for("resources"))
 
                 if not item_name:
-                    flash("Resource name is required.")
+                    flash("Stock name is required.")
 
                 elif min(available, in_use, reserved) < 0:
                     flash("Stock quantities cannot be negative.")
 
                 else:
                     existing = db.query(InventoryItem).filter(
-                        InventoryItem.user_id == user_id,
+                        InventoryItem.user_id.in_(organization_user_ids),
                         func.lower(InventoryItem.item) == item_name.lower()
                     ).first()
 
                     if existing:
-                        flash("This resource already exists in your inventory.")
+                        flash("This stock already exists in your inventory.")
                     else:
                         db.add(InventoryItem(
                             user_id=user_id,
@@ -1886,7 +1950,7 @@ def resources():
                             icon=icon,
                         ))
                         db.commit()
-                        flash("Resource added to your organization's inventory.")
+                        flash("Stock added to your organization's inventory.")
 
                 return redirect(url_for("resources"))
 
@@ -1909,7 +1973,8 @@ def resources():
 
                 inventory_item = db.query(InventoryItem).filter_by(
                     id=item_id,
-                    user_id=user_id
+                ).filter(
+                    InventoryItem.user_id.in_(organization_user_ids)
                 ).first()
 
                 if not inventory_item:
@@ -1936,7 +2001,8 @@ def resources():
 
                 inventory_item = db.query(InventoryItem).filter_by(
                     id=item_id,
-                    user_id=user_id
+                ).filter(
+                    InventoryItem.user_id.in_(organization_user_ids)
                 ).first()
 
                 if not inventory_item:
@@ -1966,19 +2032,23 @@ def resources():
                     quantity = 0
 
                 if not item_name:
-                    flash("Please select a resource.")
+                    flash("Please select a stock.")
 
                 elif quantity < 1:
                     flash("Quantity must be at least 1.")
 
                 else:
-                    # Resource must exist in RESQ's inventory catalog.
+                    # Requests can only target stock owned by this organization.
                     resource_exists = db.query(InventoryItem.id).filter(
+                        InventoryItem.user_id.in_(organization_user_ids),
                         func.lower(InventoryItem.item) == item_name.lower()
                     ).first()
 
                     if not resource_exists:
-                        flash("Selected resource is not available in the RESQ inventory catalog.")
+                        flash(
+                            "Selected stock is not available in your "
+                            "organization's inventory."
+                        )
                     else:
                         db.add(ResourceRequest(
                             requester_id=user_id,
@@ -1989,7 +2059,7 @@ def resources():
                         ))
 
                         db.commit()
-                        flash("Resource request submitted successfully.")
+                        flash("Stock request submitted successfully.")
 
                 return redirect(url_for("resources"))
 
@@ -2012,40 +2082,51 @@ def resources():
                 )
 
                 if not resource_request:
-                    flash("Resource request not found.")
+                    flash("Stock request not found.")
 
                 elif resource_request.status != "Pending":
                     flash("This request has already been reviewed.")
 
-                elif resource_request.requester_id == user_id:
-                    flash("You cannot approve your own resource request.")
+                elif resource_request.requester_id not in organization_user_ids:
+                    flash(
+                        "Your organization can only approve its own stock requests."
+                    )
 
                 else:
-                    # Supplier is ALWAYS the currently logged-in NGO.
-                    supplier_stock = (
+                    supplier_stocks = (
                         db.query(InventoryItem)
                         .filter(
-                            InventoryItem.user_id == user_id,
+                            InventoryItem.user_id.in_(organization_user_ids),
                             func.lower(InventoryItem.item)
                             == resource_request.item.lower()
                         )
+                        .order_by(InventoryItem.id.asc())
                         .with_for_update()
-                        .first()
+                        .all()
+                    )
+                    available_total = sum(
+                        stock.available for stock in supplier_stocks
                     )
 
-                    if not supplier_stock:
+                    if not supplier_stocks:
                         flash(
-                            "Your organization does not have this resource."
+                            "Your organization does not have this stock."
                         )
 
-                    elif supplier_stock.available < resource_request.quantity:
+                    elif available_total < resource_request.quantity:
                         flash(
                             "Insufficient available stock in your organization."
                         )
 
                     else:
-                        supplier_stock.available -= resource_request.quantity
-                        supplier_stock.reserved += resource_request.quantity
+                        remaining = resource_request.quantity
+                        for supplier_stock in supplier_stocks:
+                            reserved = min(supplier_stock.available, remaining)
+                            supplier_stock.available -= reserved
+                            supplier_stock.reserved += reserved
+                            remaining -= reserved
+                            if remaining == 0:
+                                break
 
                         resource_request.supplier_id = user_id
                         resource_request.reviewed_by = user_id
@@ -2055,14 +2136,14 @@ def resources():
                             db.add(Notification(
                                 user_id=resource_request.requester_id,
                                 kind="resource",
-                                title="Resource Request Approved",
+                                title="Stock Request Approved",
                                 location=current_organization,
                                 description=(
                                     f"Your request for "
                                     f"{resource_request.quantity} "
                                     f"{resource_request.item} has been approved "
                                     f"by {current_organization}. "
-                                    f"The resources have been reserved."
+                                    f"The stocks have been reserved."
                                 ),
                                 unread=True,
                             ))
@@ -2091,24 +2172,43 @@ def resources():
                 )
 
                 if not resource_request:
-                    flash("Resource request not found.")
+                    flash("Stock request not found.")
 
                 elif resource_request.status != "Pending":
                     flash("This request has already been reviewed.")
 
-                elif resource_request.requester_id == user_id:
-                    flash("You cannot reject your own resource request.")
+                elif resource_request.requester_id not in organization_user_ids:
+                    flash(
+                        "Your organization can only reject its own stock requests."
+                    )
 
                 else:
+                    supplier_stock = (
+                        db.query(InventoryItem)
+                        .filter(
+                            InventoryItem.user_id.in_(organization_user_ids),
+                            func.lower(InventoryItem.item)
+                            == resource_request.item.lower()
+                        )
+                        .first()
+                    )
+
+                    if not supplier_stock:
+                        flash(
+                            "Only an NGO that has this stock in its inventory "
+                            "can reject the request."
+                        )
+                        return redirect(url_for("resources"))
+
                     resource_request.status = "Rejected"
                     resource_request.reviewed_by = user_id
-                    resource_request.supplier_id = None
+                    resource_request.supplier_id = user_id
 
                     if resource_request.requester_id:
                         db.add(Notification(
                             user_id=resource_request.requester_id,
                             kind="resource",
-                            title="Resource Request Rejected",
+                            title="Stock Request Rejected",
                             location=current_organization,
                             description=(
                                 f"Your request for "
@@ -2120,7 +2220,7 @@ def resources():
                         ))
 
                     db.commit()
-                    flash("Resource request rejected.")
+                    flash("Stock request rejected.")
 
                 return redirect(url_for("resources"))
 
@@ -2129,7 +2229,7 @@ def resources():
         # -----------------------------------------
         inventory = (
             db.query(InventoryItem)
-            .filter(InventoryItem.user_id == user_id)
+            .filter(InventoryItem.user_id.in_(organization_user_ids))
             .order_by(InventoryItem.item.asc())
             .all()
         )
@@ -2182,6 +2282,29 @@ def resources():
                 if resource_request.supplier_id
                 else None
             )
+            requester_organization_key = (
+                (requester.organization or "").strip().lower()
+                if requester
+                else ""
+            )
+            same_organization_request = (
+                resource_request.requester_id in organization_user_ids
+                or (
+                    requester is not None
+                    and bool(organization_key)
+                    and requester_organization_key == organization_key
+                )
+            )
+            can_respond = (
+                db.query(InventoryItem.id)
+                .filter(
+                    InventoryItem.user_id.in_(organization_user_ids),
+                    func.lower(InventoryItem.item)
+                    == resource_request.item.lower()
+                )
+                .first()
+                is not None
+            )
 
             recent_requests.append({
                 "id": resource_request.id,
@@ -2199,9 +2322,8 @@ def resources():
                     supplier.organization or supplier.full_name
                     if supplier else "-"
                 ),
-                "is_own_request": (
-                    resource_request.requester_id == user_id
-                ),
+                "is_own_request": same_organization_request,
+                "can_respond": can_respond and same_organization_request,
             })
 
     return render_template(
@@ -2254,10 +2376,11 @@ def notifications():
                 "location": item.location or "RESQ",
                 "meta": item.location or "Mission application update",
                 "description": item.description or "",
-                "date": item.created_at.strftime("%d %B %Y"),
-                "time": item.created_at.strftime("%I:%M %p"),
-                "datetime_label": item.created_at.strftime(
-                    "%d %B %Y, %I:%M %p"
+                "date": format_malaysia(item.created_at, "%d %B %Y"),
+                "time": format_malaysia(item.created_at, "%I:%M %p"),
+                "datetime_label": format_malaysia(
+                    item.created_at,
+                    "%d %B %Y, %I:%M %p",
                 ),
                 "unread": item.unread,
             })

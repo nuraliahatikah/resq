@@ -14,6 +14,7 @@ from models import (
     MissionApplication,
 )
 from database import SessionLocal
+from resq_time import format_malaysia
 
 from data.mock_data import (
     DEFAULT_PROFILE,
@@ -33,7 +34,7 @@ from models import (
 
 
 def _now_label() -> str:
-    return datetime.now().strftime("%d %B %Y, %I:%M %p")
+    return format_malaysia(datetime.utcnow(), "%d %B %Y, %I:%M %p")
 
 
 def parse_photo_paths(photo_path):
@@ -260,13 +261,7 @@ class AppStore:
                     "latitude": row.latitude,
                     "longitude": row.longitude,
                     "status": row.status,
-                    "created_at": (
-                        row.created_at.strftime(
-                            "%d %B %Y, %I:%M %p"
-                        )
-                        if row.created_at
-                        else ""
-                    ),
+                    "created_at": format_malaysia(row.created_at),
                 }
                 for row in rows
             ]
@@ -456,13 +451,7 @@ class AppStore:
                     "location": row.location,
                     "description": row.description,
                     "unread": row.unread,
-                    "created_at": (
-                        row.created_at.strftime(
-                            "%d %B %Y, %I:%M %p"
-                        )
-                        if row.created_at
-                        else ""
-                    ),
+                    "created_at": format_malaysia(row.created_at),
                 }
                 for row in rows
             ]
@@ -523,13 +512,7 @@ class AppStore:
                     "item": row.item,
                     "quantity": row.quantity,
                     "notes": row.notes,
-                    "created_at": (
-                        row.created_at.strftime(
-                            "%d %B %Y, %I:%M %p"
-                        )
-                        if row.created_at
-                        else ""
-                    ),
+                    "created_at": format_malaysia(row.created_at),
                 }
                 for row in rows
             ]
@@ -560,11 +543,7 @@ class AppStore:
                 "item": request.item,
                 "quantity": request.quantity,
                 "notes": request.notes,
-                "created_at": (
-                    request.created_at.strftime(
-                        "%d %B %Y, %I:%M %p"
-                    )
-                ),
+                "created_at": format_malaysia(request.created_at),
             }
 
     # =========================================================
