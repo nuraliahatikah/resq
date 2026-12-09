@@ -35,8 +35,8 @@
         <article class="alert-card alert-status-{{ alert.status|lower|replace(' ', '-') }}">
             <strong>{{ alert.disaster_type }} Report</strong>
             <div>{{ alert.location }}</div>
-            <small>
-                {{ format_malaysia(alert.created_at, '%d %b %Y, %I:%M %p') if alert.created_at else 'Date unavailable' }}
+            <small>{{ alert.created_at if alert.created_at else 'Date unavailable' }}
+                
             </small>
             <div>{{ alert.description }}</div>
             <small>Status: {{ alert.status }}</small>

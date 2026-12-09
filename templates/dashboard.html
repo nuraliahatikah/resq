@@ -157,47 +157,58 @@
             </td>
 
             <td style="padding:10px">
-              {{ format_malaysia(report.created_at, "%d %b %Y %I:%M %p") }}
+             {{ report.created_at or "Date unavailable" }}
             </td>
 
             
+            
             <td style="padding:10px;white-space:nowrap">
 
-              
-                        {% set photos = report.photo_paths|default([report.photo_path] if report.photo_path else []) %}
+                {% set photos = report.photo_paths|default([], true) %}
 
-                        {% for photo in photos %}
-                          <button
-                            type="button"
-                            class="resq-media-button"
-                            data-media-type="photo"
-                            data-media-url="{{ url_for('view_report_media', report_id=report.id, media_type='photo', index=loop.index0) }}"
-                            data-report-id="{{ report.id }}"
-                          >
-                            📷 Photo {{ loop.index }}
-                          </button>
-                        {% endfor %}
+                {% if not photos and report.photo_path %}
+                    {% set photos = [report.photo_path] %}
+                {% endif %}
 
+                {% for photo in photos %}
+                    <button
+                        type="button"
+                        class="resq-media-button"
+                        data-media-type="photo"
+                        data-media-url="{{ url_for(
+                            'view_report_media',
+                            report_id=report.id,
+                            media_type='photo',
+                            index=loop.index0
+                        ) }}"
+                        data-report-id="{{ report.id }}"
+                    >
+                        📷 Photo {{ loop.index }}
+                    </button>
+                {% endfor %}
 
-              {% if report.video_path %}
-                <button
-                  type="button"
-                  class="resq-media-button"
-                  data-media-type="video"
-                  data-media-url="{{ url_for('view_report_media', report_id=report.id, media_type='video') }}"
-                  data-report-id="{{ report.id }}"
-                >
-                  🎥 Video
-                </button>
-              {% endif %}
+                {% if report.video_path %}
+                    <button
+                        type="button"
+                        class="resq-media-button"
+                        data-media-type="video"
+                        data-media-url="{{ url_for(
+                            'view_report_media',
+                            report_id=report.id,
+                            media_type='video'
+                        ) }}"
+                        data-report-id="{{ report.id }}"
+                    >
+                        🎥 Video
+                    </button>
+                {% endif %}
 
-              {% if not report.photo_path and not report.video_path %}
-                <span style="color:#94A3B8">
-                  None
-                </span>
-              {% endif %}
+                {% if not photos and not report.video_path %}
+                    <span style="color:#94A3B8">None</span>
+                {% endif %}
 
             </td>
+
 <td style="padding:10px;white-space:nowrap">
 
     <a

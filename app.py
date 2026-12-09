@@ -92,6 +92,38 @@ ALLOWED_VIDEOS = {
     "webm",
 }
 
+def create_user_notifications(
+    db,
+    recipient_ids,
+    kind,
+    title,
+    location="RESQ",
+    description=""
+):
+    """Create one notification for each unique recipient."""
+
+    for recipient_id in set(recipient_ids):
+        if recipient_id:
+            db.add(Notification(
+                user_id=recipient_id,
+                kind=kind,
+                title=title,
+                location=location,
+                description=description,
+                unread=True,
+            ))
+
+
+def get_admin_ngo_ids(db):
+    """Get all Admin and NGO account IDs."""
+
+    return [
+        user_id
+        for (user_id,) in db.query(User.id).filter(
+            User.role.in_(["admin", "ngo"])
+        ).all()
+    ]
+
 @app.context_processor
 def inject_globals():
     return {
@@ -100,10 +132,10 @@ def inject_globals():
         "format_malaysia": format_malaysia,
     }
 
-
+ 
 @app.route("/")
 def home():
-    reports = store.get_database_reports()
+    reports = store.reports
     predictions = get_predictions()
 
     malaysia_today = datetime.now(MALAYSIA_TZ).replace(
@@ -372,7 +404,7 @@ def disaster_map():
     if selected is None and predictions:
         selected = predictions[0]
 
-    emergency_reports = store.get_database_reports()
+    emergency_reports = store.reports
 
     return render_template(
         "disaster_map.html",
@@ -1389,15 +1421,37 @@ def volunteer():
                         elif applicant_count >= mission.capacity:
                             flash("This mission has reached its volunteer capacity.")
                         else:
-                            db.add(
-                                MissionApplication(
-                                    mission_id=mission_id,
-                                    volunteer_id=user_id,
-                                    status="Applied",
-                                )
+                            new_application = MissionApplication(
+                                mission_id=mission_id,
+                                volunteer_id=user_id,
+                                status="Applied",
                             )
+
+                            db.add(new_application)
+
+                            # Notify the NGO that created this mission and all admins
+                            recipient_ids = get_admin_ngo_ids(db)
+                            recipient_ids.append(mission.created_by)
+
+                            volunteer = db.get(User, user_id)
+
+                            create_user_notifications(
+                                db=db,
+                                recipient_ids=recipient_ids,
+                                kind="application",
+                                title="New Volunteer Application",
+                                location=mission.location,
+                                description=(
+                                    f"{volunteer.full_name if volunteer else 'A volunteer'} "
+                                    f"has applied to join '{mission.title}'. "
+                                    "Please review the application."
+                                ),
+                            )
+
                             db.commit()
+
                             flash("You have applied for this mission!")
+                            
 
                 return redirect(
                     url_for(
@@ -1790,7 +1844,7 @@ def dashboard():
         return redirect(url_for("volunteer"))
 
     # Actual emergency reports from PostgreSQL.
-    reports = store.get_database_reports()
+    reports = store.reports
 
     # Actual Random Forest prediction results.
     predictions = get_predictions()
@@ -1834,7 +1888,7 @@ def dashboard():
         volunteer_count=volunteer_count,
         high_risk_count=high_risk_count,
         trend=predictions,
-        by_state=store.get_reports_by_state(),
+        by_state=store.reports_by_state(),
         resources=resources,
         active="dashboard",
         layout="ngo",
@@ -2050,16 +2104,42 @@ def resources():
                             "organization's inventory."
                         )
                     else:
-                        db.add(ResourceRequest(
+                        new_request = ResourceRequest(
                             requester_id=user_id,
                             item=item_name,
                             quantity=quantity,
                             notes=notes,
                             status="Pending",
-                        ))
+                        )
+
+                        db.add(new_request)
+
+                        requester = db.get(User, user_id)
+
+                        # Notify Admin and NGO accounts
+                        recipient_ids = get_admin_ngo_ids(db)
+
+                        create_user_notifications(
+                            db=db,
+                            recipient_ids=recipient_ids,
+                            kind="resource",
+                            title="New Stock Request",
+                            location=(
+                                requester.organization
+                                if requester and requester.organization
+                                else "RESQ"
+                            ),
+                            description=(
+                                f"{requester.organization if requester else 'An organization'} "
+                                f"requested {quantity} unit(s) of {item_name}. "
+                                f"Notes: {notes or 'No additional notes'}."
+                            ),
+                        )
 
                         db.commit()
+
                         flash("Stock request submitted successfully.")
+                        
 
                 return redirect(url_for("resources"))
 

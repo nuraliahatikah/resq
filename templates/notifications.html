@@ -17,7 +17,7 @@
   <aside class="card" style="padding:20px">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <h2 style="margin:0;font-size:18px">{{ selected.title }}</h2>
-      {% if selected.kind == 'alert' %}<span class="btn" style="background:#FEE2E2;color:#DC2626">High Risk</span>{% endif %}
+      {% if selected.kind in ['alert', 'emergency'] %}<span class="btn" style="background:#FEE2E2;color:#DC2626">High Risk</span>{% endif %}
     </div>
     <p>Location: <b>{{ selected.location }}</b></p>
     <p>Date: <b>{{ selected.date }}</b></p>

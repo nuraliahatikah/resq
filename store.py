@@ -235,15 +235,14 @@ class AppStore:
     def logout(self) -> None:
         self.user = None
 
+    
     # =========================================================
     # EMERGENCY REPORTS
     # =========================================================
 
     @property
     def reports(self) -> list[dict]:
-
         with SessionLocal() as db:
-
             rows = db.execute(
                 select(ReportEmergency).order_by(
                     ReportEmergency.created_at.desc()
@@ -251,6 +250,7 @@ class AppStore:
             ).scalars().all()
 
             return [
+                
                 {
                     "id": str(row.id),
                     "full_name": row.full_name,
@@ -258,11 +258,18 @@ class AppStore:
                     "location": row.location,
                     "disaster_type": row.disaster_type,
                     "description": row.description,
+
+                    # Emergency report attachments
+                    "photo_path": row.photo_path,
+                    "photo_paths": parse_photo_paths(row.photo_path),
+                    "video_path": row.video_path,
+
                     "latitude": row.latitude,
                     "longitude": row.longitude,
                     "status": row.status,
                     "created_at": format_malaysia(row.created_at),
                 }
+
                 for row in rows
             ]
 
@@ -284,10 +291,37 @@ class AppStore:
             )
 
             db.add(report_db)
+            db.flush()
+
+            # Notify Admin and NGO accounts
+            recipients = (
+                db.query(User.id)
+                .filter(User.role.in_(["admin", "ngo"]))
+                .all()
+            )
+
+            for (recipient_id,) in recipients:
+                db.add(
+                    Notification(
+                        user_id=recipient_id,
+                        kind="emergency",
+                        title="New Emergency Report",
+                        location=report_db.location,
+                        description=(
+                            f"Emergency Report #{report_db.id}: "
+                            f"{report_db.disaster_type} reported by "
+                            f"{report_db.full_name}. "
+                            f"Location: {report_db.location}. "
+                            f"{report_db.description}"
+                        ),
+                        unread=True,
+                    )
+                )
+
             db.commit()
             db.refresh(report_db)
 
-            report = {
+            return {
                 "id": report_db.id,
                 "full_name": report_db.full_name,
                 "phone": report_db.phone,
@@ -303,23 +337,6 @@ class AppStore:
                 "created_at": report_db.created_at,
             }
 
-            self.reports.insert(0, report)
-
-            self.notifications.insert(
-                0,
-                {
-                    "id": str(uuid4()),
-                    "kind": "report",
-                    "title": "New Emergency Report",
-                    "location": payload["location"],
-                    "description": payload["description"],
-                    "unread": True,
-                    "meta": f"From: {payload['location']}",
-                },
-            )
-
-            return report
-
         except Exception:
             db.rollback()
             raise
@@ -327,68 +344,20 @@ class AppStore:
         finally:
             db.close()
 
-
-    def get_database_reports(self) -> list[dict]:
-        db = SessionLocal()
-
-        try:
-            reports = (
-                db.query(ReportEmergency)
-                .order_by(ReportEmergency.created_at.desc())
-                .all()
-            )
-
-            return [
-                {
-                    "id": report.id,
-                    "full_name": report.full_name,
-                    "phone": report.phone,
-                    "location": report.location,
-                    "disaster_type": report.disaster_type,
-                    "description": report.description,
-                    "photo_path": report.photo_path,
-                    "photo_paths": parse_photo_paths(report.photo_path),
-                    "video_path": report.video_path,
-                    "latitude": report.latitude,
-                    "longitude": report.longitude,
-                    "status": report.status,
-                    "created_at": report.created_at,
-                }
-                for report in reports
-            ]
-
-
-
-        finally:
-            db.close()
-
-    def get_reports_by_state(self) -> list[dict]:
-        reports = self.get_database_reports()
+    def reports_by_state(self) -> list[dict]:
+        reports = self.reports
 
         state_counts = {}
 
         states = [
-            "Johor",
-            "Kedah",
-            "Kelantan",
-            "Melaka",
-            "Negeri Sembilan",
-            "Pahang",
-            "Perak",
-            "Perlis",
-            "Penang",
-            "Pulau Pinang",
-            "Sabah",
-            "Sarawak",
-            "Selangor",
-            "Terengganu",
-            "Kuala Lumpur",
-            "Putrajaya",
+            "Johor", "Kedah", "Kelantan", "Melaka",
+            "Negeri Sembilan", "Pahang", "Perak", "Perlis",
+            "Penang", "Pulau Pinang", "Sabah", "Sarawak",
+            "Selangor", "Terengganu", "Kuala Lumpur", "Putrajaya"
         ]
 
         for report in reports:
-            location = report.get("location", "").strip()
-
+            location = (report.get("location") or "").strip()
             matched_state = "Other"
 
             for state in states:
@@ -401,32 +370,24 @@ class AppStore:
             )
 
         colors = [
-            "#1769E8",
-            "#22C55E",
-            "#F59E0B",
-            "#EF4444",
-            "#8B5CF6",
-            "#06B6D4",
+            "#1769E8", "#22C55E", "#F59E0B",
+            "#EF4444", "#8B5CF6", "#06B6D4"
         ]
 
-        result = []
-
-        for index, (state, count) in enumerate(
-            sorted(
-                state_counts.items(),
-                key=lambda x: x[1],
-                reverse=True,
+        return [
+            {
+                "name": state,
+                "value": count,
+                "color": colors[index % len(colors)]
+            }
+            for index, (state, count) in enumerate(
+                sorted(
+                    state_counts.items(),
+                    key=lambda x: x[1],
+                    reverse=True
+                )
             )
-        ):
-            result.append(
-                {
-                    "name": state,
-                    "value": count,
-                    "color": colors[index % len(colors)],
-                }
-            )
-
-        return result
+        ]
 
     # =========================================================
     # NOTIFICATIONS
