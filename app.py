@@ -28,6 +28,7 @@ import os
 import requests
 from flask import (
     Flask,
+    abort,
     flash,
     jsonify,
     redirect,
@@ -35,7 +36,6 @@ from flask import (
     request,
     session,
     url_for,
-    send_from_directory,
 )
 
 from werkzeug.utils import secure_filename
@@ -61,12 +61,20 @@ from data.mock_data import (
     RESOURCE_DISTRIBUTION,
 )
 from services.prediction_service import get_prediction_by_id, get_predictions
+from services.object_storage import (
+    read_report_upload,
+    save_report_upload,
+    send_report_upload,
+)
 from store import store
 from database import SessionLocal
 from resq_time import MALAYSIA_TZ, UTC, format_malaysia
 
 app = Flask(__name__)
-app.secret_key = "resq-malaysia-fyp-secret"
+app.secret_key = os.environ.get("SECRET_KEY")
+
+if not app.secret_key:
+    raise RuntimeError("SECRET_KEY is not configured")
 
 UPLOAD_FOLDER = os.path.join(
     app.root_path,
@@ -573,9 +581,9 @@ def nearby_assistance_facilities():
 
 @app.route("/uploads/reports/<path:filename>")
 def uploaded_report_file(filename):
-    return send_from_directory(
-        app.config["UPLOAD_FOLDER"],
+    return send_report_upload(
         filename,
+        app.config["UPLOAD_FOLDER"],
     )
 
 
@@ -634,9 +642,9 @@ def view_report_media(report_id, media_type):
             abort(404)
 
         # Serve the requested media file
-        return send_from_directory(
-            app.config["UPLOAD_FOLDER"],
+        return send_report_upload(
             filename,
+            app.config["UPLOAD_FOLDER"],
             as_attachment=False,
         )
 
@@ -824,12 +832,11 @@ def emergency_report_pdf(report_id):
         # Prevent directory traversal
         filename = os.path.basename(filename)
 
-        photo_file = os.path.join(
-            app.config["UPLOAD_FOLDER"],
+        photo_data = read_report_upload(
             filename,
+            app.config["UPLOAD_FOLDER"],
         )
-
-        if not os.path.isfile(photo_file):
+        if photo_data is None:
             story.append(
                 Paragraph(
                     f"Photo {index}: File unavailable",
@@ -839,7 +846,8 @@ def emergency_report_pdf(report_id):
             continue
 
         try:
-            image_reader = ImageReader(photo_file)
+            photo_content, _content_type = photo_data
+            image_reader = ImageReader(BytesIO(photo_content))
             image_width, image_height = image_reader.getSize()
 
             max_width = 170 * mm
@@ -861,7 +869,7 @@ def emergency_report_pdf(report_id):
                     styles["Heading3"],
                 ),
                 RLImage(
-                    photo_file,
+                    BytesIO(photo_content),
                     width=display_width,
                     height=display_height,
                 ),
@@ -982,14 +990,9 @@ def report_emergency():
                     f"photo_{os.urandom(8).hex()}.{extension}"
                 )
 
-                photo.save(
-                    os.path.join(
-                        app.config["UPLOAD_FOLDER"],
-                        photo_filename
-                    )
+                photo_paths.append(
+                    save_report_upload(photo, photo_filename)
                 )
-
-                photo_paths.append(photo_filename)
 
             photo_path = (
                 json.dumps(photo_paths)
@@ -1017,14 +1020,10 @@ def report_emergency():
                     f"video_{os.urandom(8).hex()}.{extension}"
                 )
 
-                video.save(
-                    os.path.join(
-                        app.config["UPLOAD_FOLDER"],
-                        video_filename
-                    )
+                video_path = save_report_upload(
+                    video,
+                    video_filename,
                 )
-
-                video_path = video_filename
 
         # -------------------------
         # REQUIRED FIELD VALIDATION

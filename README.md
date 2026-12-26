@@ -42,21 +42,36 @@ The Flask/Jinja application is the database-backed web application. The separate
    python -m pip install -r requirements.txt
    ```
 
-3. Create a PostgreSQL database, then add a `.env` file in the project root:
+3. Link this checkout to your Neon project, provision the services declared in
+   `neon.ts`, and pull the PostgreSQL and private object-storage credentials
+   into `.env`:
 
-   ```dotenv
-   DATABASE_URL=postgresql+psycopg2://USER:PASSWORD@localhost:5432/resq
+   ```powershell
+   neon link
+   neon deploy
+   neon env pull
    ```
 
-   Replace the placeholders with your local PostgreSQL username, password, and database name. Keep `.env` private; do not commit database credentials.
+   Keep `.env` private; it contains database and object-storage credentials and
+   is ignored by Git. The Flask app uses `DATABASE_URL` through SQLAlchemy and
+   stores emergency-report attachments in the private Neon `uploads` bucket.
+   If object-storage variables are absent, local development falls back to
+   `uploads/reports`.
 
-4. Create the database tables:
+4. Add a random Flask session key to `.env`:
+
+   ```powershell
+   $secret = python -c "import secrets; print(secrets.token_hex(32))"
+   Add-Content .env "SECRET_KEY=$secret"
+   ```
+
+5. Create the database tables:
 
    ```powershell
    python init_db.py
    ```
 
-5. Start the server:
+6. Start the server:
 
    ```powershell
    python app.py
