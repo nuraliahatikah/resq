@@ -172,21 +172,6 @@ INVENTORY = [
     {"id": "water", "item": "Water Bottles", "available": 1200, "in_use": 300, "reserved": 200, "total": 1700, "icon": "water"},
 ]
 
-SEED_REPORTS = [
-    {
-        "id": "r1",
-        "full_name": "Siti Aminah",
-        "phone": "+60 13-222 1188",
-        "location": "Shah Alam, Selangor",
-        "disaster_type": "Flash Flood",
-        "description": "Water rising near residential area. Families need evacuation support.",
-        "latitude": 3.0733,
-        "longitude": 101.5185,
-        "created_at": "22 July 2026, 10:30 AM",
-        "status": "New",
-    }
-]
-
 SEED_NOTIFICATIONS = [
     {
         "id": "n1",

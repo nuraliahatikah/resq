@@ -20,7 +20,6 @@ from data.mock_data import (
     DEFAULT_PROFILE,
     MISSIONS,
     SEED_NOTIFICATIONS,
-    SEED_REPORTS,
 )
 
 
@@ -70,52 +69,6 @@ class AppStore:
 
     def _seed_database(self) -> None:
         with SessionLocal() as db:
-
-            # Seed emergency reports
-            if db.query(ReportEmergency).count() == 0:
-
-                for item in SEED_REPORTS:
-
-                    report = ReportEmergency(
-                        full_name=item.get(
-                            "full_name",
-                            "RESQ User",
-                        ),
-                        phone=item.get(
-                            "phone",
-                            "",
-                        ),
-                        location=item.get(
-                            "location",
-                            "",
-                        ),
-                        disaster_type=item.get(
-                            "disaster_type",
-                            "Flood",
-                        ),
-                        description=item.get(
-                            "description",
-                            "",
-                        ),
-                        latitude=float(
-                            item.get(
-                                "latitude",
-                                0,
-                            )
-                        ),
-                        longitude=float(
-                            item.get(
-                                "longitude",
-                                0,
-                            )
-                        ),
-                        status=item.get(
-                            "status",
-                            "New",
-                        ),
-                    )
-
-                    db.add(report)
 
             # Seed notifications
             if db.query(Notification).count() == 0:

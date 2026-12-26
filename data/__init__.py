@@ -11,7 +11,6 @@ from .mock_data import (
     REPORTS_BY_STATE,
     RESOURCE_DISTRIBUTION,
     SEED_NOTIFICATIONS,
-    SEED_REPORTS,
 )
 
 __all__ = [
@@ -27,5 +26,4 @@ __all__ = [
     "REPORTS_BY_STATE",
     "RESOURCE_DISTRIBUTION",
     "SEED_NOTIFICATIONS",
-    "SEED_REPORTS",
 ]
