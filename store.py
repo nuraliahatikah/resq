@@ -18,7 +18,6 @@ from resq_time import format_malaysia
 
 from data.mock_data import (
     DEFAULT_PROFILE,
-    INVENTORY,
     MISSIONS,
     SEED_NOTIFICATIONS,
     SEED_REPORTS,
@@ -59,11 +58,9 @@ class AppStore:
         self.profile = deepcopy(DEFAULT_PROFILE)
         self.user: dict | None = None
 
-        # These are currently application-level data.
-        # We will move missions/inventory to PostgreSQL later.
+        # Missions and applications are currently application-level data.
         self.missions = deepcopy(MISSIONS)
         self.applied_mission_ids: list[str] = []
-        self.inventory = deepcopy(INVENTORY)
 
         self._seed_database()
 

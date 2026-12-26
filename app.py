@@ -1941,19 +1941,6 @@ def resources():
             synchronize_session=False
         )
 
-        # Seed initial inventory if the database is empty.
-        if db.query(InventoryItem).count() == 0:
-            for row in store.inventory:
-                db.add(InventoryItem(
-                    user_id=user_id,
-                    item=row["item"],
-                    available=row["available"],
-                    in_use=row["in_use"],
-                    reserved=row["reserved"],
-                    icon=row.get("icon", "package"),
-                ))
-            db.flush()
-
         db.commit()
 
         if request.method == "POST":
@@ -2320,6 +2307,8 @@ def resources():
             func.coalesce(func.sum(InventoryItem.available), 0),
             func.coalesce(func.sum(InventoryItem.in_use), 0),
             func.coalesce(func.sum(InventoryItem.reserved), 0),
+        ).filter(
+            InventoryItem.user_id.in_(organization_user_ids)
         ).one()
 
         total_available = int(totals[0])
